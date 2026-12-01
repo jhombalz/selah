@@ -19,7 +19,7 @@ class RecordedAudioCatalog {
       {this.translation = 'web', this.alternatives = const {}});
   static Future<RecordedAudioCatalog> load() async {
     final editions = <String, RecordedAudioCatalog>{};
-    for (final id in ['web', 'bsb', 'mbbceb99', 'mbb05']) {
+    for (final id in ['web', 'bsb', 'mbbceb99', 'mbb05', 'nlt']) {
       editions[id] = RecordedAudioCatalog.fromJson(
           jsonDecode(await rootBundle.loadString('assets/audio/$id.json'))
               as Map<String, dynamic>);
@@ -30,7 +30,8 @@ class RecordedAudioCatalog {
         alternatives: {
           'bsb': editions['bsb']!,
           'mbbceb99': editions['mbbceb99']!,
-          'mbb05': editions['mbb05']!
+          'mbb05': editions['mbb05']!,
+          'nlt': editions['nlt']!
         });
   }
 
@@ -39,7 +40,8 @@ class RecordedAudioCatalog {
     if (translation != 'web' &&
         translation != 'bsb' &&
         translation != 'mbbceb99' &&
-        translation != 'mbb05') {
+        translation != 'mbb05' &&
+        translation != 'nlt') {
       throw const FormatException('Unexpected audio edition.');
     }
     final chapters = <String, Uri>{};
@@ -52,11 +54,16 @@ class RecordedAudioCatalog {
                   ? 'www.publicdomainaudiobibles.com'
                   : translation == 'mbbceb99' || translation == 'mbb05'
                       ? 'archive.org'
-                      : 'openbible.com') ||
+                      : translation == 'nlt'
+                          ? 'content.swncdn.com'
+                          : 'openbible.com') ||
           uri.userInfo.isNotEmpty ||
           uri.hasQuery ||
           uri.hasFragment ||
           (translation == 'bsb' && !uri.path.startsWith('/audio/souer/')) ||
+          (translation == 'nlt' &&
+              !RegExp(r'^/biblestudytools/audio/nlt-mp3/\d{2}_[a-z0-9]+_\d{3}\.mp3$')
+                  .hasMatch(uri.path)) ||
           (translation == 'mbbceb99' &&
               !RegExp(r'^/download/cebuanobiblemp3/B\d{2}___\d{2}_[A-Za-z0-9_]+_N2CEBRPV\.mp3$')
                   .hasMatch(uri.path)) ||
@@ -347,7 +354,10 @@ class ChapterAudioController extends ChangeNotifier {
   Future<void> _stopping = Future.value();
 
   static bool available(String translation) =>
-      translation == 'web' || translation == 'bsb' || usesSpeech(translation);
+      translation == 'web' ||
+      translation == 'bsb' ||
+      translation == 'nlt' ||
+      usesSpeech(translation);
   static bool usesFilipinoVoice(String translation) =>
       translation == 'mbbceb99' ||
       translation == 'cebocb' ||
@@ -382,7 +392,6 @@ class ChapterAudioController extends ChangeNotifier {
     'REV'
   };
   static bool usesSpeech(String translation, [String? book]) =>
-      translation == 'nlt' ||
       translation == 'cebocb' ||
       ((translation == 'mbbceb99' || translation == 'mbb05') &&
           !newTestamentBooks.contains(book));

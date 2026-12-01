@@ -1,4 +1,5 @@
 import '../common/selah_dialog.dart';
+import 'dart:async';
 import 'dart:convert';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/material.dart';
@@ -116,31 +117,51 @@ class _TranslationsPageState extends State<TranslationsPage> {
   }
 
   Future<void> select(TranslationSpec spec) async {
+    if (loading || downloading != null) return;
     final route = ModalRoute.of(context);
+    final navigator = Navigator.of(context);
+    final waiting = DialogRoute<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => PopScope(
+            canPop: false,
+            child: SelahDialog(
+                title: Text('Opening ${spec.abbreviation}'),
+                content: Column(mainAxisSize: MainAxisSize.min, children: [
+                  const CircularProgressIndicator(),
+                  const SizedBox(height: 20),
+                  Text('Preparing ${spec.title} for reading. Please wait.'),
+                ]))));
+    var selected = false;
     setState(() {
       loading = true;
       error = null;
     });
+    unawaited(navigator.push(waiting));
     try {
+      // Paint the waiting dialog before parsing a complete offline Bible.
+      await WidgetsBinding.instance.endOfFrame;
       final bible = spec.id == 'cebocb'
           ? widget.bundled
           : await loadInstalledBible(widget.database, spec.id);
-      if (!mounted || route?.isCurrent == false) return;
+      if (!mounted || route?.isActive == false || !waiting.isCurrent) return;
       if (bible == null) throw StateError('Not installed');
       await widget.onSelect(bible);
       if (!mounted) return;
       setState(() => active = spec.id);
-      // Loading may outlive this route. Never pop a different screen (or home).
-      if (route?.isCurrent == true && Navigator.of(context).canPop()) {
-        Navigator.of(context).pop();
-      }
+      selected = true;
     } catch (_) {
       if (mounted) {
         setState(() => error =
             'This translation could not be opened. Try removing it and downloading it again.');
       }
     } finally {
+      // Remove only our own dialog, even if navigation changed while loading.
+      if (waiting.isActive) navigator.removeRoute(waiting);
       if (mounted) setState(() => loading = false);
+    }
+    if (selected && mounted && route?.isCurrent == true && navigator.canPop()) {
+      navigator.pop();
     }
   }
 
@@ -243,14 +264,19 @@ class _TranslationsPageState extends State<TranslationsPage> {
                                             'Source note: the supplied file is missing table text in Numbers 1–2. These gaps are identified in the reader.')),
                                   Text(
                                       '${spec.language} · ${spec.abbreviation} · ${active == spec.id ? 'Selected' : installed.contains(spec.id) ? 'Available offline' : 'Not downloaded'}'),
-                                  if (spec.id == 'web' || spec.id == 'bsb')
+                                  if (spec.id == 'web' ||
+                                      spec.id == 'bsb' ||
+                                      spec.id == 'nlt')
                                     const Padding(
                                         padding: EdgeInsets.only(top: 8),
                                         child: Text(
                                             'Recorded narration available online')),
-                                  if (spec.id == 'mbb05' || spec.id == 'mbbceb99')
-                                    const Padding(padding: EdgeInsets.only(top: 8),
-                                        child: Text('New Testament: recorded audio online\nOld Testament: device text-to-speech')),
+                                  if (spec.id == 'mbb05' ||
+                                      spec.id == 'mbbceb99')
+                                    const Padding(
+                                        padding: EdgeInsets.only(top: 8),
+                                        child: Text(
+                                            'New Testament: recorded audio online\nOld Testament: device text-to-speech')),
                                   if (spec.id == 'tglulb')
                                     const Padding(
                                         padding: EdgeInsets.only(top: 8),

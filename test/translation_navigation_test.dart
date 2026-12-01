@@ -42,9 +42,16 @@ void main() {
       await tester.tap(find.text('Use OCCB'));
       await tester.pump();
       expect(started.isCompleted, isTrue);
+      expect(find.text('Opening OCCB'), findsOneWidget);
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      expect(find.text('Opening OCCB'), findsOneWidget);
       if (leaveDuringLoad) {
-        navigator.currentState!.pop();
-        await tester.pumpAndSettle();
+        final page =
+            ModalRoute.of(tester.element(find.byType(TranslationsPage)));
+        navigator.currentState!.removeRoute(page!);
+        await tester.pump();
       }
       pending.complete();
       await tester.pumpAndSettle();
@@ -55,4 +62,46 @@ void main() {
       await db.close();
     });
   }
+
+  testWidgets(
+      'Failed translation switch closes the waiting dialog and allows retry',
+      (tester) async {
+    final db = UserDatabase(NativeDatabase.memory());
+    final pending = Completer<void>();
+    await tester.pumpWidget(MaterialApp(
+        home: TranslationsPage(
+            database: db,
+            bundled: bundled,
+            activeId: 'bsb',
+            onSelect: (_) => pending.future,
+            onRemove: (_) async {})));
+    await tester.runAsync(db.load);
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Use OCCB'), 200);
+    await tester.ensureVisible(find.text('Use OCCB'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Use OCCB'));
+    await tester.pump();
+    expect(find.text('Opening OCCB'), findsOneWidget);
+    pending.completeError(StateError('Storage unavailable'));
+    await tester.pumpAndSettle();
+    expect(find.text('Opening OCCB'), findsNothing);
+    await tester.scrollUntilVisible(
+        find.textContaining('This translation could not be opened.'), -250,
+        scrollable: find.byType(Scrollable).first);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('This translation could not be opened.'),
+        findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Use OCCB'), 250,
+        scrollable: find.byType(Scrollable).first);
+    await tester.pumpAndSettle();
+    expect(
+        tester
+            .widget<FilledButton>(find.widgetWithText(FilledButton, 'Use OCCB'))
+            .onPressed,
+        isNotNull);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+    await db.close();
+  });
 }

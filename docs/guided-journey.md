@@ -6,7 +6,7 @@ Loneliness, or Joy. A check-in is never required to read the Bible.
 
 ## Guided sessions (phase 8)
 
-Move through Pause, Read, Reflect, Pray, and Live in any order. Every step is
+Move through Pause, Read, Reflect, Pray, and Act in any order. Every step is
 skippable. Open passage in the Bible uses the regular reader with the full
 chapter and current translation available. Continue reflection returns to the
 saved session. The latest saved entry is reloaded before resuming; deleted
@@ -18,6 +18,19 @@ Unfinished sessions are drafts. A completed session may be reopened and edited.
 The optional action checkbox is the reader's own record, not a spiritual score.
 Focus Mode still counts only eligible time in the regular Bible reader;
 reflection/prayer forms do not silently earn reading-time credit.
+
+### Carry the Word into your day
+
+The journey page offers a shortcut to your most recently edited draft. Actions
+written in the Act step appear under **Carry the Word into your day**, with up
+to three unfinished responses shown first. Earlier responses are available to
+revisit; all sessions remain in the journal below.
+
+Choose **Reflect on this response** to reopen its Act step. Add a dated
+**My follow-up** and choose **Save follow-up** to record what happened or what
+you would like to try next. You can mark **I took this step** here or on the
+journey page, and uncheck it later. Existing reflection and prayer text stays
+with the session. Follow-up drafts autosave and are included in backups.
 
 ## Contextual theme guides (phase 9)
 

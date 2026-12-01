@@ -247,6 +247,9 @@ class UserDatabase extends GeneratedDatabase {
         }
       });
 
+  Future<void> removePreference(String key) =>
+      customStatement('DELETE FROM preferences WHERE key = ?', [key]);
+
   Future<void> setBookmark(String reference, bool bookmarked) => customStatement(
       'INSERT INTO annotations (reference, bookmarked) VALUES (?, ?) ON CONFLICT(reference) DO UPDATE SET bookmarked=excluded.bookmarked',
       [reference, bookmarked ? 1 : 0]);

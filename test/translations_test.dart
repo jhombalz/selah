@@ -16,6 +16,27 @@ void main() {
   late Bible bundled;
   setUpAll(() async => bundled = await Bible.load());
 
+  test('WEB downloads the immutable snapshot and keeps integrity verification',
+      () async {
+    final spec = translationCatalog.firstWhere((spec) => spec.id == 'web');
+    expect(spec.source,
+        'https://raw.githubusercontent.com/jhombalz/selah/e1133eca4917ba87bdba5f2094614578ce4c4c18/web/translations/web.zip');
+    final bytes = await File('web/translations/web.zip').readAsBytes();
+    final downloader = TranslationDownloader(
+        clientFactory: () => MockClient((request) async {
+              expect(request.url.toString(), spec.source);
+              return http.Response.bytes(bytes, 200);
+            }));
+    final bible = await downloader.download(spec, bundled, (_, __) {});
+    expect(bible.books.length, 66);
+    expect(bible.verse('JHN.3.16').text, contains('God'));
+    final wrongHash = TranslationSpec(spec.id, spec.title, spec.abbreviation,
+        spec.language, spec.sourceId, '0' * 64, spec.license,
+        packageSource: spec.packageSource);
+    await expectLater(downloader.download(wrongHash, bundled, (_, __) {}),
+        throwsFormatException);
+  });
+
   for (final spec in translationCatalog
       .where((spec) => spec.id != 'cebocb' && !spec.isRepository)) {
     test(

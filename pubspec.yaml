@@ -1,7 +1,7 @@
 name: selah
 description: An offline-first Cebuano Bible companion. Pause. Reflect. Grow.
 publish_to: none
-version: 0.7.8+28
+version: 0.8.0+29
 environment:
   sdk: '>=3.4.0 <4.0.0'
 dependencies:
@@ -35,6 +35,7 @@ flutter:
     - assets/fonts/source-serif-4/OFL.txt
     - assets/audio/web.json
     - assets/audio/bsb.json
+    - assets/audio/nlt.json
     - assets/audio/mbbceb99.json
     - assets/audio/mbb05.json
     - assets/bible/tglulb-LICENSE.txt

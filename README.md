@@ -2,9 +2,18 @@
 
 Pause. Reflect. Grow.
 
-[Download SELAH Android v0.7.8](https://github.com/jhombalz/selah/releases/download/v0.7.8/selah-v0.7.8-android.apk)
+[Download SELAH Android v0.8.0](https://github.com/jhombalz/selah/releases/download/v0.8.0/selah-v0.8.0-android.apk)
 — universal release-mode APK, signed with the current development key for
 personal testing. Install over the previous APK to keep local data.
+
+Version 0.8.0 adds offline verse memorization with progressive word hiding and
+scheduled self-checks, plus daily actions and follow-up reflections in My time
+with God. NLT now streams recorded chapter audio from BibleStudyTools. WEB
+downloads use a fixed verified snapshot, and selecting a translation shows a
+waiting dialog. Review records and follow-ups are included in local backups.
+Validated with 141 passing tests and clean static analysis. Third-party NLT
+audio streaming permission has not been verified; public URL availability is
+not a license grant.
 
 Version 0.7.8 replaces the single-track background adapter with a chapter-aware
 Android media handler. Notification and lock-screen controls provide previous
@@ -210,12 +219,16 @@ Mobile offline behavior still requires device testing.
 ## My time with God
 
 Home and Saved now open a local guided journey: **Pause → Read → Reflect → Pray
-→ Live**. Start with your current chapter or choose Anxiety, Stress, Grief,
+→ Act**. Start with your current chapter or choose Anxiety, Stress, Grief,
 Loneliness, or Joy. Fifteen original English passage guides provide context,
 a reflection question, a suggested prayer, and a practical invitation. They
 open Scripture in the selected Bible rather than substituting another edition.
 Every step can be skipped. Drafts autosave, and completing a session never
 automatically completes a Bible chapter or measures faith.
+
+The journey page surfaces unfinished actions and a shortcut to continue a draft.
+Revisit a response, record a dated follow-up, and mark the action done. These
+stay local and use the existing journal backup format.
 
 The prayer journal supports titles, categories, personal statuses, dated updates,
 and unfinished update drafts. Session reflections remain separate from verse
@@ -229,6 +242,20 @@ Use the share button in a session or Share passage in verse actions.
 No accounts or AI API are required. See [the guided journey guide](docs/guided-journey.md)
 for privacy, content review, setup, and verification details.
 
+## Verse memorization
+
+Tap a verse or range in the Bible and choose **Memorize passage**, or open
+**Saved → Verse memorization**. Read the passage, progressively hide its words,
+then reveal it to check your recall. Choose **Practice tomorrow** or **I
+remembered it** to schedule the next review. There are no grades or streaks.
+Successful reviews return after 1, 3, 7, 14, then 30 days. One self-check is
+recorded per local calendar day, with unlimited practice between reviews.
+
+Each translation has its own practice list. The text comes from the selected
+offline Bible; no AI, account, or internet is needed. Review records are stored
+locally and included in backups. Removing a practice verse preserves bookmarks,
+notes, and highlights.
+
 ## Translations
 
 Use the reader's edition button or Settings → Bible translations. Cebuano is
@@ -239,6 +266,11 @@ associated across editions; notes retain their original creation edition.
 Language filters make English and Tagalog editions easy to find. BSB is public
 domain; ULB is © 2018 Door43 World Missions Community, CC BY-SA 4.0. Full ULB
 credits are bundled locally and retained in the installed edition's license.
+
+WEB downloads use a pinned copy of the verified eBible.org package so upstream
+updates cannot unexpectedly fail its checksum. Web builds retain the same local
+package. Choosing **Use** shows a waiting dialog until the translation is ready;
+errors close the dialog and keep the translation list available for retry.
 
 Home includes a Verse of the Day in the selected edition. When online,
 [bible-api.com](https://bible-api.com/) supplies a random reference from the

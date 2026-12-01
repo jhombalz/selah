@@ -208,6 +208,70 @@ void main() {
   });
 
   testWidgets(
+      'daily action can be revisited and completed without losing writing',
+      (tester) async {
+    final entry = session();
+    entry
+      ..completed = true
+      ..step = 4
+      ..action = 'Listen before responding today'
+      ..reflection = 'Help me listen with patience.';
+    await database.saveGrowth(entry);
+    await tester.pumpWidget(MaterialApp(
+        home: GrowthPage(
+            database: database,
+            bible: bible,
+            currentReference: 'PHP.4',
+            onRead: (_) {})));
+    await tester.runAsync(() async {
+      await database.load();
+      await Future<void>.delayed(const Duration(milliseconds: 40));
+    });
+    await tester.pumpAndSettle();
+    final response = find.text('Reflect on this response');
+    await tester.scrollUntilVisible(response, 200,
+        scrollable: find.byType(Scrollable).first);
+    await tester.pumpAndSettle();
+    await tester.tap(response);
+    await tester.pumpAndSettle();
+    expect(find.text('Step 5 of 5 · Act'), findsOneWidget);
+    final followUp = find.widgetWithText(TextField, 'My follow-up');
+    await tester.scrollUntilVisible(followUp, 200,
+        scrollable: find.byType(Scrollable).last);
+    await tester.pumpAndSettle();
+    await tester.enterText(
+        followUp, 'I listened to my brother before speaking.');
+    final saveFollowUp = find.text('Save follow-up');
+    tester.testTextInput.hide();
+    await tester.ensureVisible(saveFollowUp);
+    await tester.pumpAndSettle();
+    await tester.tap(saveFollowUp);
+    await tester.runAsync(() async {
+      await database.load();
+      await Future<void>.delayed(const Duration(milliseconds: 40));
+    });
+    await tester.pumpAndSettle();
+    final stored = (await tester.runAsync(database.growthEntries))!.single;
+    expect(stored.updates.single.text,
+        'I listened to my brother before speaking.');
+    expect(stored.reflection, 'Help me listen with patience.');
+    expect(stored.completed, isTrue);
+    final done = find.text('I took this step');
+    await tester.ensureVisible(done);
+    await tester.pumpAndSettle();
+    await tester.tap(done);
+    await tester.runAsync(() async {
+      await database.load();
+      await Future<void>.delayed(const Duration(milliseconds: 40));
+    });
+    await tester.pumpAndSettle();
+    expect((await tester.runAsync(database.growthEntries))!.single.actionDone,
+        isTrue);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets(
       'sharing keeps private writing unchecked until explicitly selected',
       (tester) async {
     tester.view.physicalSize = const Size(390, 844);

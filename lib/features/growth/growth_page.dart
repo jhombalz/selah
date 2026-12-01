@@ -72,6 +72,106 @@ class _GrowthPageState extends State<GrowthPage> {
     if (mounted) await reload();
   }
 
+  Future<void> reviewAction(GrowthEntry entry) async {
+    final copy = GrowthEntry.fromJson(entry.toJson())..step = 4;
+    await open(copy);
+  }
+
+  Future<void> setActionDone(GrowthEntry entry, bool done) async {
+    if (busy) return;
+    setState(() => busy = true);
+    final copy = GrowthEntry.fromJson(entry.toJson())
+      ..actionDone = done
+      ..updatedAt = DateTime.now().toUtc();
+    try {
+      await widget.database.saveGrowth(copy);
+      await reload();
+    } catch (_) {
+      if (mounted) {
+        setState(
+            () => error = 'Your response could not be updated. Please retry.');
+      }
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  Widget dailyJourney() {
+    final drafts = entries
+        .where((entry) => entry.kind == 'session' && !entry.completed)
+        .toList();
+    final responses = entries
+        .where((entry) =>
+            entry.kind == 'session' && entry.action.trim().isNotEmpty)
+        .toList()
+      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    final pending = responses.where((entry) => !entry.actionDone).toList();
+    final recent = pending.isNotEmpty ? pending.take(3) : responses.take(1);
+    final now = DateTime.now();
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const SizedBox(height: 24),
+      if (drafts.isNotEmpty) ...[
+        Card(
+            child: ListTile(
+                contentPadding: const EdgeInsets.all(18),
+                leading: const Icon(Icons.auto_stories_outlined),
+                title: const Text('Continue your quiet moment'),
+                subtitle: Text(drafts.first.title),
+                trailing: const Icon(Icons.arrow_forward_rounded),
+                onTap: busy ? null : () => open(drafts.first))),
+        const SizedBox(height: 16),
+      ],
+      Text('Carry the Word into your day',
+          style: Theme.of(context).textTheme.titleLarge),
+      const SizedBox(height: 8),
+      const Text(
+          'Choose one small response. Come back to reflect on how it went.'),
+      if (responses.isEmpty)
+        const Padding(
+            padding: EdgeInsets.symmetric(vertical: 16),
+            child: Text(
+                'Your action from the Act step will appear here. It can be as simple as listening patiently or encouraging someone.')),
+      for (final entry in recent) ...[
+        const SizedBox(height: 12),
+        Card(
+            child: Padding(
+                padding: const EdgeInsets.all(18),
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                          entry.createdAt.toLocal().year == now.year &&
+                                  entry.createdAt.toLocal().month ==
+                                      now.month &&
+                                  entry.createdAt.toLocal().day == now.day
+                              ? 'Today’s response'
+                              : 'A response to revisit',
+                          style: Theme.of(context).textTheme.labelLarge),
+                      const SizedBox(height: 8),
+                      Text(entry.action,
+                          style: Theme.of(context).textTheme.titleMedium),
+                      if (entry.reference != null) ...[
+                        const SizedBox(height: 8),
+                        Text(widget.bible.reference(entry.reference!),
+                            style: Theme.of(context).textTheme.bodySmall),
+                      ],
+                      CheckboxListTile(
+                          contentPadding: EdgeInsets.zero,
+                          controlAffinity: ListTileControlAffinity.leading,
+                          title: const Text('I took this step'),
+                          value: entry.actionDone,
+                          onChanged: busy
+                              ? null
+                              : (value) => setActionDone(entry, value == true)),
+                      TextButton.icon(
+                          onPressed: busy ? null : () => reviewAction(entry),
+                          icon: const Icon(Icons.edit_note_rounded),
+                          label: const Text('Reflect on this response')),
+                    ]))),
+      ],
+    ]);
+  }
+
   Future<void> start({String? theme, bool prayer = false}) async {
     if (busy) return;
     setState(() => busy = true);
@@ -209,7 +309,7 @@ class _GrowthPageState extends State<GrowthPage> {
                                   ?.copyWith(fontFamily: 'SourceSerif4')),
                           const SizedBox(height: 12),
                           const Text(
-                              'Pause, read, reflect, pray, and carry one small response into your day. Skip any step. Your writing stays on this device.'),
+                              'Read → Reflect → Pray → Act. Begin with a quiet pause, then carry one small response into your day. Your writing stays on this device.'),
                           const SizedBox(height: 20),
                           FilledButton.icon(
                               onPressed: busy ? null : () => start(),
@@ -217,6 +317,7 @@ class _GrowthPageState extends State<GrowthPage> {
                               label:
                                   const Text('Begin with my current chapter')),
                         ])),
+                if (!loading && error == null) dailyJourney(),
                 const SizedBox(height: 28),
                 Text('What are you carrying today?',
                     style: Theme.of(context).textTheme.titleLarge),
@@ -425,7 +526,7 @@ class _GrowthEditorState extends State<GrowthEditor>
   Widget build(BuildContext context) {
     final card = growthCard(entry.cardId);
     final session = entry.kind == 'session';
-    final steps = ['Pause', 'Read', 'Reflect', 'Pray', 'Live'];
+    final steps = ['Pause', 'Read', 'Reflect', 'Pray', 'Act'];
     return PopScope(
         canPop: allowPop,
         onPopInvokedWithResult: (didPop, _) {
@@ -451,6 +552,14 @@ class _GrowthEditorState extends State<GrowthEditor>
                     child:
                         ListView(padding: const EdgeInsets.all(24), children: [
                       if (session) ...[
+                        Text(
+                            'Step ${entry.step + 1} of ${steps.length} · ${steps[entry.step]}',
+                            style: Theme.of(context).textTheme.labelLarge),
+                        const SizedBox(height: 8),
+                        LinearProgressIndicator(
+                            value: (entry.step + 1) / steps.length,
+                            borderRadius: BorderRadius.circular(8)),
+                        const SizedBox(height: 16),
                         Wrap(spacing: 8, children: [
                           for (var i = 0; i < steps.length; i++)
                             ChoiceChip(
@@ -522,7 +631,9 @@ class _GrowthEditorState extends State<GrowthEditor>
                               style: Theme.of(context).textTheme.headlineSmall),
                           Text(card?.action ??
                               'Is there a small act of love, gratitude, reconciliation, or care you want to choose?'),
-                          field('My response', action),
+                          field('My response', action,
+                              hint:
+                                  'Today I will… Be specific and keep it small.'),
                           if (entry.action.isNotEmpty)
                             CheckboxListTile(
                                 value: entry.actionDone,
@@ -533,6 +644,34 @@ class _GrowthEditorState extends State<GrowthEditor>
                                 }),
                           const Text(
                               'You can leave this blank. A completed session is not a measure of faith.'),
+                          const SizedBox(height: 24),
+                          Text('Look back with grace',
+                              style: Theme.of(context).textTheme.titleLarge),
+                          const SizedBox(height: 8),
+                          const Text(
+                              'What happened when you tried this? What did you learn, or what would you like to try next?'),
+                          for (final item in entry.updates.reversed)
+                            ListTile(
+                                contentPadding: EdgeInsets.zero,
+                                title: Text(item.text),
+                                subtitle: Text(MaterialLocalizations.of(context)
+                                    .formatMediumDate(item.date.toLocal()))),
+                          field('My follow-up', update),
+                          OutlinedButton.icon(
+                              icon: const Icon(Icons.bookmark_add_outlined),
+                              label: const Text('Save follow-up'),
+                              onPressed: () async {
+                                if (update.text.trim().isEmpty) return;
+                                final text = update.text.trim();
+                                setState(() {
+                                  entry.updates.add((
+                                    date: DateTime.now().toUtc(),
+                                    text: text
+                                  ));
+                                  update.clear();
+                                });
+                                await save();
+                              }),
                         ],
                         const SizedBox(height: 24),
                         Wrap(spacing: 12, runSpacing: 8, children: [

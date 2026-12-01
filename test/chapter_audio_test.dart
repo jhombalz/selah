@@ -51,6 +51,37 @@ void main() {
   late RecordedAudioCatalog catalog;
   setUpAll(() async => catalog = await RecordedAudioCatalog.load());
 
+  test('NLT maps the full Bible and advances to the next recorded chapter',
+      () async {
+    final bible = await Bible.load();
+    expect(catalog.alternatives['nlt']!.chapters.length, 1189);
+    for (final book in bible.books) {
+      for (var c = 1; c <= book.chapters.length; c++) {
+        expect(catalog.chapter('nlt', book.id, c)?.host, 'content.swncdn.com');
+      }
+    }
+    expect(catalog.chapter('nlt', 'GEN', 2).toString(),
+        'https://content.swncdn.com/biblestudytools/audio/nlt-mp3/01_ge_002.mp3');
+    final recording = FakeAudioBackend();
+    final audio = ChapterAudioController(
+        backendFactory: () => recording,
+        speechBackendFactory: () =>
+            throw StateError('NLT should use recording'),
+        catalogLoader: () async => catalog);
+    addTearDown(audio.dispose);
+    await audio.toggle('nlt', 'GEN', 2);
+    expect(audio.playing, isTrue);
+    await audio.toggle('nlt', 'GEN', 2);
+    expect(audio.status, ChapterAudioStatus.paused);
+    await audio.toggle('nlt', 'GEN', 2);
+    final stops = recording.stops;
+    recording.events.add(const AudioSignal(completed: true));
+    await audio.toggle('nlt', 'GEN', 3, continuePlayback: true);
+    expect(recording.loads.last, catalog.chapter('nlt', 'GEN', 3));
+    expect(recording.stops, stops);
+    expect(audio.playing, isTrue);
+  });
+
   test('MBBCEB99 maps exactly the 260 New Testament chapters to archive audio',
       () async {
     final bible = await Bible.load();
@@ -64,13 +95,13 @@ void main() {
         if (url != null) expect(url.host, 'archive.org');
       }
       expect(ChapterAudioController.usesSpeech('mbbceb99', book.id), !recorded);
-      expect(ChapterAudioController.usesSpeech('nlt', book.id), isTrue);
+      expect(ChapterAudioController.usesSpeech('nlt', book.id), isFalse);
     }
     expect(catalog.chapter('mbbceb99', 'MAT', 2)!.path,
         '/download/cebuanobiblemp3/B01___02_Matthew_______N2CEBRPV.mp3');
   });
 
-  test('MBB switches from OT speech to NT recording; NLT retains speech',
+  test('MBB switches from OT speech to NT recording; OCCB retains speech',
       () async {
     final speech1 = FakeAudioBackend(), speech2 = FakeAudioBackend();
     final recording = FakeAudioBackend();
@@ -91,8 +122,8 @@ void main() {
     await audio.toggle('mbbceb99', 'MAT', 2, continuePlayback: true);
     expect(recording.loads.last, catalog.chapter('mbbceb99', 'MAT', 2));
     expect(recording.stops, stops);
-    await audio.toggle('nlt', 'MAT', 2, chapterText: 'Selected NLT words');
-    expect(speech2.loads.single.data!.contentAsString(), 'Selected NLT words');
+    await audio.toggle('cebocb', 'MAT', 2, chapterText: 'Selected OCCB words');
+    expect(speech2.loads.single.data!.contentAsString(), 'Selected OCCB words');
     expect(audio.playing, isTrue);
   });
 
@@ -100,8 +131,8 @@ void main() {
     final speech = FakeAudioBackend();
     final audio = ChapterAudioController(speechBackendFactory: () => speech);
     addTearDown(audio.dispose);
-    await audio.toggle('nlt', 'GEN', 1, chapterText: 'Chapter text');
-    await audio.toggle('nlt', 'GEN', 1, chapterText: 'Chapter text');
+    await audio.toggle('cebocb', 'GEN', 1, chapterText: 'Chapter text');
+    await audio.toggle('cebocb', 'GEN', 1, chapterText: 'Chapter text');
     speech.events.add(const AudioSignal(playing: true));
     expect(audio.status, ChapterAudioStatus.paused);
   });
@@ -146,7 +177,7 @@ void main() {
   });
 
   test(
-      'NLT speaks selected text without a recording request and stops on edition change',
+      'OCCB speaks selected text without a recording request and stops on edition change',
       () async {
     final speech = FakeAudioBackend();
     final recording = FakeAudioBackend();
@@ -159,17 +190,17 @@ void main() {
           return catalog;
         });
     addTearDown(audio.dispose);
-    await audio.toggle('nlt', 'JHN', 3,
-        chapterText: 'Selected NLT chapter text.');
+    await audio.toggle('cebocb', 'JHN', 3,
+        chapterText: 'Selected OCCB chapter text.');
     expect(speech.loads.single.data!.contentAsString(),
-        'Selected NLT chapter text.');
+        'Selected OCCB chapter text.');
     expect(catalogRequests, 0);
     expect(audio.playing, isTrue);
-    await audio.toggle('nlt', 'JHN', 3,
-        chapterText: 'Selected NLT chapter text.');
+    await audio.toggle('cebocb', 'JHN', 3,
+        chapterText: 'Selected OCCB chapter text.');
     expect(speech.pauses, 1);
-    await audio.toggle('nlt', 'JHN', 3,
-        chapterText: 'Selected NLT chapter text.');
+    await audio.toggle('cebocb', 'JHN', 3,
+        chapterText: 'Selected OCCB chapter text.');
     expect(speech.plays, 2);
     var completions = 0;
     audio.onCompleted = (_) => completions++;
@@ -191,11 +222,11 @@ void main() {
     expect(chunks.length, greaterThan(1));
   });
 
-  test('NLT missing chapter text gives a speech-specific error', () async {
+  test('OCCB missing chapter text gives a speech-specific error', () async {
     final speech = FakeAudioBackend();
     final audio = ChapterAudioController(speechBackendFactory: () => speech);
     addTearDown(audio.dispose);
-    await audio.toggle('nlt', 'GEN', 1);
+    await audio.toggle('cebocb', 'GEN', 1);
     expect(audio.status, ChapterAudioStatus.error);
     expect(audio.error, contains('speech'));
     expect(speech.loads, isEmpty);

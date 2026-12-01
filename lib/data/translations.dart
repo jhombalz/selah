@@ -17,12 +17,14 @@ class TranslationSpec {
   final String? jsonSource;
   final String? xmlSource;
   final String? sqliteSource;
+  final String? packageSource;
   final bool retired;
   const TranslationSpec(this.id, this.title, this.abbreviation, this.language,
       this.sourceId, this.textHash, this.license,
       {this.jsonSource,
       this.xmlSource,
       this.sqliteSource,
+      this.packageSource,
       this.retired = false});
   bool get isRepository =>
       jsonSource != null || xmlSource != null || sqliteSource != null;
@@ -30,6 +32,7 @@ class TranslationSpec {
       sqliteSource ??
       xmlSource ??
       jsonSource ??
+      packageSource ??
       'https://ebible.org/Scriptures/${sourceId}_vpl.zip';
 }
 
@@ -89,7 +92,9 @@ const translationCatalog = [
       'English',
       'engwebp',
       '5a150b653d07369448a792ec2baaf9133ba6c582d7a0609cdcd72e185a06c45b',
-      'World English Bible — Public Domain.\n“World English Bible” is a trademark of eBible.org. Scripture wording has not been changed. This edition includes the 66-book protocanon.\nhttps://ebible.org/engwebp/copyright.htm'),
+      'World English Bible — Public Domain.\n“World English Bible” is a trademark of eBible.org. Scripture wording has not been changed. This edition includes the 66-book protocanon.\nhttps://ebible.org/engwebp/copyright.htm\nDownload: verified eBible.org package snapshot retained in SELAH’s repository.',
+      packageSource:
+          'https://raw.githubusercontent.com/jhombalz/selah/e1133eca4917ba87bdba5f2094614578ce4c4c18/web/translations/web.zip'),
   TranslationSpec(
       'bsb',
       'Berean Standard Bible',

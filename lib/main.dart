@@ -31,6 +31,7 @@ import 'features/home/daily_verse_card.dart';
 import 'data/daily_verse.dart';
 import 'data/growth_entry.dart';
 import 'features/growth/growth_page.dart';
+import 'features/memory/memory_page.dart';
 import 'features/assessment/assessment_page.dart';
 import 'features/study/study_notes_sheet.dart';
 import 'features/assessment/assessment_controller.dart';
@@ -442,7 +443,7 @@ class _SelahAppState extends State<SelahApp> {
               title: const Text('Bible audio'),
               content: SingleChildScrollView(
                   child: SelectableText(
-                      'Tagalog MBB05 uses TGLMBB recordings from Internet Archive for the New Testament and a Filipino voice for Old Testament TTS. NLT uses an English text-to-speech voice. MBBCEB99 uses Faith Comes By Hearing CEBRPV recordings hosted on Internet Archive for the New Testament (internet required). Its Old Testament and Open APD/OCCB use a Filipino/Tagalog voice to read Cebuano; pronunciation may be inaccurate. All speech uses the selected chapter text. A matching device/browser voice is required; offline speech depends on an installed offline voice. Resume starts near the paused word when the voice supports progress, otherwise the current segment repeats. Auto-scroll follows speech progress; manual scrolling suspends following. Speech may stop when the browser or app is suspended.\n\nRecorded narration is available for WEB, BSB and the MBBCEB99/MBB05 New Testaments and requires an internet connection.\n\n${[
+                      'Tagalog MBB05 uses TGLMBB recordings from Internet Archive for the New Testament and a Filipino voice for Old Testament TTS. NLT streams recorded narration from BibleStudyTools (internet required). MBBCEB99 uses Faith Comes By Hearing CEBRPV recordings hosted on Internet Archive for the New Testament (internet required). Its Old Testament and Open APD/OCCB use a Filipino/Tagalog voice to read Cebuano; pronunciation may be inaccurate. All speech uses the selected chapter text. A matching device/browser voice is required; offline speech depends on an installed offline voice. Resume starts near the paused word when the voice supports progress, otherwise the current segment repeats. Auto-scroll follows speech progress; manual scrolling suspends following. Speech may stop when the browser or app is suspended.\n\nRecorded narration is available for NLT, WEB, BSB and the MBBCEB99/MBB05 New Testaments and requires an internet connection.\n\n${[
                 catalog,
                 ...catalog.alternatives.values
               ].map((edition) => '${edition.translation.toUpperCase()} · ${edition.narrator}\n${edition.editionNote}\n${edition.license}\nSource: ${edition.source}').join('\n\n')}')),
@@ -2177,6 +2178,18 @@ class _SelahAppState extends State<SelahApp> {
                   }
                 },
               ),
+              ListTile(
+                  leading: const Icon(Icons.psychology_outlined),
+                  title: const Text('Memorize passage'),
+                  onTap: () {
+                    final edition = selectedBible;
+                    Navigator.pop(sheetContext);
+                    Navigator.of(context).push(MaterialPageRoute<void>(
+                        builder: (_) => MemoryPage(
+                            database: database,
+                            bible: edition,
+                            initialReference: verse)));
+                  }),
               for (final reference in relatedReferences(verse, notes.keys))
                 ListTile(
                   leading: const Icon(Icons.edit_note),
@@ -2376,6 +2389,18 @@ class _SelahAppState extends State<SelahApp> {
                       'Guided sessions, drafts, and your prayer journal'),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: openGrowthPage)),
+          const SizedBox(height: 16),
+          Card(
+              child: ListTile(
+                  leading: const Icon(Icons.psychology_outlined),
+                  title: const Text('Verse memorization'),
+                  subtitle: Text(
+                      'Practice and review in ${selectedBible.abbreviation}'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                          builder: (_) => MemoryPage(
+                              database: database, bible: selectedBible))))),
           const SizedBox(height: 16),
           if (references.isEmpty)
             const Text(

@@ -111,7 +111,7 @@ void main() {
     final audio = ChapterAudioController(speechBackendFactory: () => backend);
     await tester.pumpWidget(SelahApp(
         initialBible:
-            Bible(bible.books, 'Test NLT', id: 'nlt', abbreviation: 'NLT'),
+            Bible(bible.books, 'Test OCCB', id: 'cebocb', abbreviation: 'OCCB'),
         database: db,
         audioController: audio,
         initialData: const UserData(preferences: {'speechSpeed': '1.25'})));
@@ -120,6 +120,8 @@ void main() {
     await tester.runAsync(db.load);
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('chapter-audio')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Use Filipino voice'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('AA'));
     await tester.pumpAndSettle();

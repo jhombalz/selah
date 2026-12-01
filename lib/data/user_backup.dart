@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'memory_progress.dart';
 import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import 'bible.dart';
@@ -143,8 +144,12 @@ class UserBackup {
         case 'readerTranslation':
           _translation(value);
         default:
-          throw const FormatException(
-              'The backup contains an unsupported preference.');
+          if (!entry.key.startsWith('memory:')) {
+            throw const FormatException(
+                'The backup contains an unsupported preference.');
+          }
+          final progress = MemoryProgress.decode(entry.key, value);
+          _reference(progress.reference, canon);
       }
       preferences[entry.key] = value;
     }
