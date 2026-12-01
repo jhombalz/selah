@@ -234,7 +234,10 @@ class DeviceSpeechBackend implements ChapterAudioBackend {
 class StreamingAudioBackend implements ChapterAudioBackend {
   String mediaTitle = 'Bible audio';
   String mediaAlbum = 'SELAH';
-  final player = AudioPlayer();
+  final AudioPlayer player;
+  final Future<void> Function() configureSession;
+  Future<void> _loads = Future.value();
+  int _loadGeneration = 0;
   Uri? _source;
   bool _ready = false, _completionDelivered = false;
   final events = StreamController<AudioSignal>.broadcast();
@@ -242,9 +245,16 @@ class StreamingAudioBackend implements ChapterAudioBackend {
   late final StreamSubscription<PlayerException> errors;
   late final StreamSubscription<Duration> positions;
   late final StreamSubscription<Duration?> durations;
-  StreamingAudioBackend() {
+  StreamingAudioBackend(
+      {AudioPlayer? audioPlayer, Future<void> Function()? configureSession})
+      : player = audioPlayer ?? AudioPlayer(),
+        configureSession = configureSession ?? _configureSession {
     states = player.playerStateStream.listen((state) {
-      if (!_ready) return;
+      if (!_ready ||
+          state.processingState != player.processingState ||
+          state.playing != player.playing) {
+        return;
+      }
       if (state.processingState == ProcessingState.completed) {
         if (_completionDelivered) return;
         _completionDelivered = true;
@@ -259,11 +269,15 @@ class StreamingAudioBackend implements ChapterAudioBackend {
         duration: player.duration,
       ));
     });
-    void progress() => events.add(AudioSignal(
-        progressOnly: true,
-        source: _source,
-        position: player.position,
-        duration: player.duration));
+    void progress() {
+      if (!_ready) return;
+      events.add(AudioSignal(
+          progressOnly: true,
+          source: _source,
+          position: player.position,
+          duration: player.duration));
+    }
+
     positions = player
         .createPositionStream(
             minPeriod: const Duration(milliseconds: 500),
@@ -275,23 +289,41 @@ class StreamingAudioBackend implements ChapterAudioBackend {
   }
   @override
   Stream<AudioSignal> get signals => events.stream;
-  @override
-  Future<void> load(Uri url) async {
-    _ready = false;
-    _completionDelivered = false;
+  static Future<void> _configureSession() async {
     final session = await AudioSession.instance;
     await session.configure(const AudioSessionConfiguration.speech());
-    await player.pause();
-    await player.setLoopMode(LoopMode.off);
-    await player.setAudioSource(AudioSource.uri(url),
-        initialPosition: Duration.zero);
-    await player.seek(Duration.zero);
-    _source = url;
-    _ready = true;
   }
 
   @override
-  Future<void> play() => player.play();
+  Future<void> load(Uri url) {
+    final generation = ++_loadGeneration;
+    _ready = false;
+    _source = null;
+    _completionDelivered = false;
+    final pending = _loads.then((_) async {
+      if (generation != _loadGeneration) return;
+      await configureSession();
+      if (generation != _loadGeneration) return;
+      await player.pause();
+      // Clear the previous platform stream, not just its playback position.
+      // The app's separate chapter media handler stays active during this load.
+      await player.stop();
+      if (generation != _loadGeneration) return;
+      await player.setLoopMode(LoopMode.off);
+      await player.setAudioSource(AudioSource.uri(url),
+          initialPosition: Duration.zero);
+      if (generation != _loadGeneration) return;
+      await player.seek(Duration.zero);
+      if (generation != _loadGeneration) return;
+      _source = url;
+      _ready = true;
+    });
+    _loads = pending.catchError((Object _) {});
+    return pending;
+  }
+
+  @override
+  Future<void> play() => _ready ? player.play() : Future.value();
   @override
   Future<void> pause() => player.pause();
   @override
@@ -302,6 +334,7 @@ class StreamingAudioBackend implements ChapterAudioBackend {
 
   @override
   Future<void> stop() async {
+    _loadGeneration++;
     _ready = false;
     _source = null;
     await player.stop();
@@ -309,6 +342,9 @@ class StreamingAudioBackend implements ChapterAudioBackend {
 
   @override
   Future<void> dispose() async {
+    _loadGeneration++;
+    _ready = false;
+    _source = null;
     await states.cancel();
     await errors.cancel();
     await positions.cancel();

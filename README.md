@@ -2,9 +2,16 @@
 
 Pause. Reflect. Grow.
 
-[Download SELAH Android v0.8.0](https://github.com/jhombalz/selah/releases/download/v0.8.0/selah-v0.8.0-android.apk)
+[Download SELAH Android v0.8.1](https://github.com/jhombalz/selah/releases/download/v0.8.1/selah-v0.8.1-android.apk)
 — universal release-mode APK, signed with the current development key for
 personal testing. Install over the previous APK to keep local data.
+
+Version 0.8.1 fixes recorded chapter handoffs by unloading the previous platform
+stream before loading the next chapter from zero. Loads are serialized and
+stale completion events are ignored. Android emulator checks using real NLT
+recordings verified natural Genesis 1 → 2 continuation and media pause/resume,
+previous and next controls. 143 tests passed; the Chrome playback diagnostic
+was not run, so physical-device and live-browser playback are not claimed.
 
 Version 0.8.0 adds offline verse memorization with progressive word hiding and
 scheduled self-checks, plus daily actions and follow-up reflections in My time
