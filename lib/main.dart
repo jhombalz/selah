@@ -15,6 +15,7 @@ import 'data/user_database.dart';
 import 'data/bible_search.dart';
 import 'features/search/search_page.dart';
 import 'features/reader/passage_picker.dart';
+import 'features/reader/verse_actions_panel.dart';
 import 'features/reader/reader_scroll_intent.dart';
 import 'features/reader/chapter_completion_card.dart';
 import 'features/branding/selah_brand.dart';
@@ -194,7 +195,7 @@ class _SelahAppState extends State<SelahApp> {
         (verse) => Bible.overlaps(
             '${parts[0]}.${parts[1]}.${verse.number}', entry.reference!));
     navigatorKey.currentState?.popUntil((route) => route.isFirst);
-    activeGrowthSession = entry;
+    activeGrowthSession = entry.kind == 'weekly' ? null : entry;
     openChapter(book, chapter,
         targetVerse: '${parts[0]}.${parts[1]}.${firstVerse.number}');
   }
@@ -2130,17 +2131,23 @@ class _SelahAppState extends State<SelahApp> {
         context: context,
         showDragHandle: true,
         isScrollControlled: true,
-        constraints:
-            BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * .85),
-        builder: (sheetContext) => SafeArea(
-            child: ListView(
-                shrinkWrap: true,
-                padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
-                children: [
-              Text(
-                '${bible!.reference(verse)} · ${bible!.abbreviation}',
-                style: Theme.of(context).textTheme.titleLarge,
-              ),
+        useSafeArea: true,
+        shape: const RoundedRectangleBorder(
+            borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+        constraints: BoxConstraints(
+            maxWidth: 640, maxHeight: MediaQuery.sizeOf(context).height * .9),
+        builder: (sheetContext) => VerseActionsPanel(
+            reference: bible!.reference(verse),
+            translation: bible!.abbreviation,
+            preview: bible!.verse(verse).text,
+            highlight: verseHighlight(verse),
+            onHighlight: (color) async {
+              await colorPassage(verse, color?.toARGB32());
+              if (sheetContext.mounted && saveError == null) {
+                Navigator.pop(sheetContext);
+              }
+            },
+            actions: [
               ListTile(
                 leading: const Icon(Icons.bookmark_outline),
                 title: Text(
@@ -2237,40 +2244,7 @@ class _SelahAppState extends State<SelahApp> {
                     annotate(verse);
                   },
                 ),
-              const Text('Highlight'),
-              Wrap(
-                spacing: 12,
-                children: [
-                  for (final color in [
-                    Colors.amber,
-                    Colors.green,
-                    Colors.blue,
-                    Colors.pink,
-                  ])
-                    IconButton(
-                      tooltip:
-                          '${color == Colors.amber ? 'Gold' : color == Colors.green ? 'Green' : color == Colors.blue ? 'Blue' : 'Pink'} highlight',
-                      icon: Icon(Icons.circle, color: color),
-                      onPressed: () async {
-                        await colorPassage(verse, color.toARGB32());
-                        if (sheetContext.mounted && saveError == null) {
-                          Navigator.pop(sheetContext);
-                        }
-                      },
-                    ),
-                  IconButton(
-                    tooltip: 'Remove highlight',
-                    icon: const Icon(Icons.format_color_reset),
-                    onPressed: () async {
-                      await colorPassage(verse, null);
-                      if (sheetContext.mounted && saveError == null) {
-                        Navigator.pop(sheetContext);
-                      }
-                    },
-                  ),
-                ],
-              ),
-            ])),
+            ]),
       );
 
   Widget verseTile(String verse) => Builder(

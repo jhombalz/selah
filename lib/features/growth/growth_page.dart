@@ -8,6 +8,8 @@ import 'growth_catalog.dart';
 import 'growth_platform.dart';
 import 'growth_share.dart';
 import 'reflection_voice_button.dart';
+import 'weekly_review_page.dart';
+import '../../data/weekly_review.dart';
 
 class GrowthPage extends StatefulWidget {
   final UserDatabase database;
@@ -62,6 +64,10 @@ class _GrowthPageState extends State<GrowthPage> {
   }
 
   Future<void> open(GrowthEntry entry) async {
+    if (entry.kind == 'weekly') {
+      await openWeekly(initialWeek: ReviewWeek.fromEntry(entry).start);
+      return;
+    }
     await Navigator.of(context).push(MaterialPageRoute<void>(
         builder: (_) => GrowthEditor(
             database: widget.database,
@@ -69,6 +75,16 @@ class _GrowthPageState extends State<GrowthPage> {
             resolve: widget.resolve,
             entry: entry,
             onRead: widget.onRead)));
+    if (mounted) await reload();
+  }
+
+  Future<void> openWeekly({DateTime? initialWeek}) async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) => WeeklyReviewPage(
+            database: widget.database,
+            bible: widget.bible,
+            onRead: widget.onRead,
+            initialWeek: initialWeek)));
     if (mounted) await reload();
   }
 
@@ -317,6 +333,16 @@ class _GrowthPageState extends State<GrowthPage> {
                               label:
                                   const Text('Begin with my current chapter')),
                         ])),
+                const SizedBox(height: 20),
+                Card(
+                    child: ListTile(
+                        contentPadding: const EdgeInsets.all(18),
+                        leading: const Icon(Icons.calendar_month_outlined),
+                        title: const Text('Walk with God'),
+                        subtitle: const Text(
+                            'Your weekly reflection · look back with grace'),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () => openWeekly())),
                 if (!loading && error == null) dailyJourney(),
                 const SizedBox(height: 28),
                 Text('What are you carrying today?',
@@ -373,9 +399,11 @@ class _GrowthPageState extends State<GrowthPage> {
                                       .colorScheme
                                       .primaryContainer,
                                   borderRadius: BorderRadius.circular(14)),
-                              child: Icon(entry.kind == 'prayer'
-                                  ? Icons.favorite_outline
-                                  : Icons.book_outlined)),
+                              child: Icon(entry.kind == 'weekly'
+                                  ? Icons.calendar_month_outlined
+                                  : entry.kind == 'prayer'
+                                      ? Icons.favorite_outline
+                                      : Icons.book_outlined)),
                           title: Text(entry.title,
                               style: const TextStyle(
                                   fontFamily: 'SourceSerif4', fontSize: 20)),

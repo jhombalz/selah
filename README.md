@@ -2,9 +2,16 @@
 
 Pause. Reflect. Grow.
 
-[Download SELAH Android v0.8.1](https://github.com/jhombalz/selah/releases/download/v0.8.1/selah-v0.8.1-android.apk)
+[Download SELAH Android v0.8.2](https://github.com/jhombalz/selah/releases/download/v0.8.2/selah-v0.8.2-android.apk)
 — universal release-mode APK, signed with the current development key for
 personal testing. Install over the previous APK to keep local data.
+
+Version 0.8.2 adds Walk with God, an offline weekly reflection under My time
+with God. Review recent Scripture, memorization, reflections, actions, and
+prayers; save a weekly reflection, prayer, and next step. Drafts autosave and
+are included in backups. Verse actions now use a compact responsive panel with
+a passage preview, close control, and clearer highlights. AI remains deferred.
+Validated with 150 passing tests and clean static analysis.
 
 Version 0.8.1 fixes recorded chapter handoffs by unloading the previous platform
 stream before loading the next chapter from zero. Loads are serialized and
@@ -248,6 +255,19 @@ reflection, prayer, or response is selected; private writing starts unchecked.
 Use the share button in a session or Share passage in verse actions.
 No accounts or AI API are required. See [the guided journey guide](docs/guided-journey.md)
 for privacy, content review, setup, and verification details.
+
+## Weekly reflection and passage actions
+
+**My time with God → Walk with God** opens a private Monday–Sunday review of
+recent chapter openings, memorization reviews, journal reflections, practical
+actions, and prayers. Save a weekly reflection, prayer, and next step; drafts
+autosave and are included in backups. Last week's next step can be revisited.
+The latest saved timestamps support reflection without claiming a complete
+activity timeline. No AI or internet is required.
+
+Verse actions use a compact panel capped at 640 pixels on wide screens, with
+a passage preview, a close control, scrollable actions, and a visible highlight
+picker. Phone layouts retain accessible controls at larger text sizes.
 
 ## Verse memorization
 

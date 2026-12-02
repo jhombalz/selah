@@ -195,7 +195,7 @@ class _BackupPageState extends State<BackupPage> {
                                       'Created ${MaterialLocalizations.of(context).formatFullDate(backup!.createdAt.toLocal())}'),
                                   const SizedBox(height: 12),
                                   Text(
-                                      '${backup!.data.notes.length} notes · ${backup!.data.bookmarks.length} bookmarks\n${backup!.data.highlights.length} highlights · ${backup!.data.history.length} history entries\n${backup!.data.history.where((entry) => entry.completed).length} completed chapters · ${backup!.data.preferences.length} preferences\n${backup!.data.growth.where((entry) => entry.kind == 'session').length} guided sessions · ${backup!.data.growth.where((entry) => entry.kind == 'prayer').length} prayers'),
+                                      '${backup!.data.notes.length} notes · ${backup!.data.bookmarks.length} bookmarks\n${backup!.data.highlights.length} highlights · ${backup!.data.history.length} history entries\n${backup!.data.history.where((entry) => entry.completed).length} completed chapters · ${backup!.data.preferences.length} preferences\n${backup!.data.growth.where((entry) => entry.kind == 'session').length} guided sessions · ${backup!.data.growth.where((entry) => entry.kind == 'prayer').length} prayers · ${backup!.data.growth.where((entry) => entry.kind == 'weekly').length} weekly reflections'),
                                   const SizedBox(height: 20),
                                   SegmentedButton<RestoreMode>(
                                       segments: const [

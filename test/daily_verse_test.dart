@@ -57,8 +57,12 @@ void main() {
       (tester) async {
     final repository = CountingDailyVerses();
     await tester.pumpWidget(MaterialApp(
-        home: DailyVerseCard(
-            bible: bible, repository: repository, onOpen: (_) {})));
+        // Match Home's scrolling host: the initial date-based passage can be
+        // longer than the short reference returned by this test repository.
+        home: Scaffold(
+            body: SingleChildScrollView(
+                child: DailyVerseCard(
+                    bible: bible, repository: repository, onOpen: (_) {})))));
     await tester.pumpAndSettle();
     final before = repository.loads;
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);

@@ -32,6 +32,29 @@ you would like to try next. You can mark **I took this step** here or on the
 journey page, and uncheck it later. Existing reflection and prayer text stays
 with the session. Follow-up drafts autosave and are included in backups.
 
+## Walk with God — weekly reflection
+
+Open **My time with God → Walk with God**. Review the current Monday–Sunday
+week, or use the week arrows to revisit an earlier one. The current week is
+labeled **so far** and future weeks are unavailable.
+
+Revisit recently opened chapters, practiced verses, and reflections you choose.
+Review practical actions and ongoing prayers, then write a weekly reflection,
+prayer, and one next step. Last week's saved next step carries forward for
+review. Chapters open in the currently selected translation, which is named
+before opening; practice entries keep their original translation label.
+
+The prompts are original, static editorial guidance. No AI, account, or internet
+is used. Writing autosaves; **Save weekly reflection** records completion and
+allows later edits. These records also appear in the journal and are included
+in export/restore. Closing or navigating to a passage waits for saving.
+
+Reading history stores each chapter's latest opening, and memorization stores
+each verse's latest review. Older weeks therefore do not reconstruct every past
+visit or practice session. Prayer statuses and unfinished actions use the latest
+saved state; ongoing items created before the end of a week may carry over.
+The review is an aid to reflection, with no spiritual score or streak.
+
 ## Contextual theme guides (phase 9)
 
 Catalog version 1 contains three passages for each of the five themes. Each

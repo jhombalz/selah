@@ -91,7 +91,7 @@ class GrowthEntry {
 
     final id = text('id', 80), kind = text('kind', 10);
     if (!RegExp(r'^[a-zA-Z0-9_-]+$').hasMatch(id) ||
-        !['session', 'prayer'].contains(kind) ||
+        !['session', 'prayer', 'weekly'].contains(kind) ||
         row['step'] is! int ||
         (row['step'] as int) < 0 ||
         (row['step'] as int) > 4 ||
@@ -106,6 +106,19 @@ class GrowthEntry {
       throw const FormatException('Invalid journal entry.');
     }
     final category = text('category', 20), status = text('status', 20);
+    if (kind == 'weekly') {
+      final card = row['cardId'];
+      final key =
+          card is String && card.startsWith('weekly:') ? card.substring(7) : '';
+      final date = DateTime.tryParse(key);
+      if (!RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(key) ||
+          date == null ||
+          date.weekday != DateTime.monday ||
+          date.toIso8601String().split('T').first != key ||
+          id != 'weekly-$key') {
+        throw const FormatException('Invalid weekly reflection.');
+      }
+    }
     if (!['Request', 'Gratitude', 'Lament', 'Waiting'].contains(category) ||
         !['Still praying', 'Answered', 'Archived'].contains(status)) {
       throw const FormatException('Invalid prayer status.');
