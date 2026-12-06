@@ -159,7 +159,7 @@ void main() {
         database: database,
         initialData: const UserData()));
     await tap('My time with God');
-    await tap('Begin with my current chapter');
+    await tap('Start a devotion');
     expect(find.text('Pause here.'), findsOneWidget);
     await tap('Read');
     await tap('Open passage in the Bible');

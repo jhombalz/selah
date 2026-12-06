@@ -26,10 +26,11 @@ class _BibleVideosPageState extends State<BibleVideosPage>
   final saved = <String>{};
   bool savedOnly = false, ready = false, saving = false;
   int index = 0;
+  int visibleCount = 10;
   double overscroll = 0;
   bool turningPage = false;
   YoutubePlayerController? player;
-  List<BibleVideo> get videos {
+  List<BibleVideo> get availableVideos {
     final list = bibleVideos
         .where((v) =>
             v.language == language && (!savedOnly || saved.contains(v.id)))
@@ -41,6 +42,16 @@ class _BibleVideosPageState extends State<BibleVideosPage>
       list.insertAll(0, matching);
     }
     return list;
+  }
+
+  List<BibleVideo> get videos => availableVideos.take(visibleCount).toList();
+
+  void loadMore() {
+    if (visibleCount >= availableVideos.length) return;
+    setState(() {
+      stop();
+      visibleCount += 10;
+    });
   }
 
   @override
@@ -96,6 +107,7 @@ class _BibleVideosPageState extends State<BibleVideosPage>
     setState(() {
       change();
       index = 0;
+      visibleCount = 10;
     });
     if (pages.hasClients) pages.jumpToPage(0);
   }
@@ -210,6 +222,19 @@ class _BibleVideosPageState extends State<BibleVideosPage>
                                               const SizedBox(height: 8),
                                               const Text(
                                                   'What will you carry into your day?'),
+                                              const SizedBox(height: 20),
+                                              if (items.length <
+                                                  availableVideos.length)
+                                                FilledButton.icon(
+                                                  onPressed: loadMore,
+                                                  icon: const Icon(
+                                                      Icons.add_rounded),
+                                                  label: const Text(
+                                                      'Load more videos'),
+                                                )
+                                              else
+                                                const Text(
+                                                    'You have reached the end of this collection.'),
                                               TextButton(
                                                   onPressed: () => reset(() {}),
                                                   child: const Text(

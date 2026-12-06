@@ -10,6 +10,7 @@ import 'growth_share.dart';
 import 'reflection_voice_button.dart';
 import 'weekly_review_page.dart';
 import '../../data/weekly_review.dart';
+import 'devotion_guide.dart';
 
 class GrowthPage extends StatefulWidget {
   final UserDatabase database;
@@ -34,6 +35,22 @@ class _GrowthPageState extends State<GrowthPage> {
   List<GrowthEntry> entries = [];
   String? error;
   bool loading = true, busy = false;
+  String journalFilter = 'All';
+  String get currentChapterLabel {
+    final parts = widget.currentReference.split('.');
+    final book =
+        widget.bible.books.firstWhere((book) => book.id == parts.first);
+    return '${book.name} ${parts[1]}';
+  }
+
+  List<GrowthEntry> get journalEntries => entries
+      .where((entry) => switch (journalFilter) {
+            'Devotions' => entry.kind == 'session',
+            'Prayers' => entry.kind == 'prayer',
+            'Weekly' => entry.kind == 'weekly',
+            _ => true,
+          })
+      .toList();
   Map<dynamic, dynamic> reminder = {};
   @override
   void initState() {
@@ -131,13 +148,13 @@ class _GrowthPageState extends State<GrowthPage> {
             child: ListTile(
                 contentPadding: const EdgeInsets.all(18),
                 leading: const Icon(Icons.auto_stories_outlined),
-                title: const Text('Continue your quiet moment'),
+                title: const Text('Continue your devotion'),
                 subtitle: Text(drafts.first.title),
                 trailing: const Icon(Icons.arrow_forward_rounded),
                 onTap: busy ? null : () => open(drafts.first))),
         const SizedBox(height: 16),
       ],
-      Text('Carry the Word into your day',
+      Text('Your next small step',
           style: Theme.of(context).textTheme.titleLarge),
       const SizedBox(height: 8),
       const Text(
@@ -146,7 +163,7 @@ class _GrowthPageState extends State<GrowthPage> {
         const Padding(
             padding: EdgeInsets.symmetric(vertical: 16),
             child: Text(
-                'Your action from the Act step will appear here. It can be as simple as listening patiently or encouraging someone.')),
+                'After a devotion, your chosen action appears here. For example: encourage someone or listen patiently.')),
       for (final entry in recent) ...[
         const SizedBox(height: 12),
         Card(
@@ -318,53 +335,88 @@ class _GrowthPageState extends State<GrowthPage> {
                               size: 32,
                               color: Theme.of(context).colorScheme.primary),
                           const SizedBox(height: 18),
-                          Text('A quiet moment.\nA faithful next step.',
+                          Text('My time with God',
                               style: Theme.of(context)
                                   .textTheme
                                   .headlineMedium
                                   ?.copyWith(fontFamily: 'SourceSerif4')),
                           const SizedBox(height: 12),
                           const Text(
-                              'Read → Reflect → Pray → Act. Begin with a quiet pause, then carry one small response into your day. Your writing stays on this device.'),
+                              'A simple, guided devotion: read Scripture, write what you notice, and respond in prayer.'),
+                          const SizedBox(height: 16),
+                          Row(children: [
+                            const Icon(Icons.menu_book_outlined, size: 18),
+                            const SizedBox(width: 8),
+                            Expanded(
+                                child: Text('Start with $currentChapterLabel',
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .labelLarge)),
+                          ]),
                           const SizedBox(height: 20),
                           FilledButton.icon(
                               onPressed: busy ? null : () => start(),
                               icon: const Icon(Icons.auto_stories_outlined),
-                              label:
-                                  const Text('Begin with my current chapter')),
+                              label: const Text('Start a devotion')),
+                          const SizedBox(height: 8),
+                          Wrap(spacing: 8, runSpacing: 4, children: [
+                            TextButton.icon(
+                                onPressed:
+                                    busy ? null : () => start(prayer: true),
+                                icon: const Icon(Icons.favorite_outline),
+                                label: const Text('Write a prayer')),
+                            TextButton.icon(
+                                onPressed: () =>
+                                    showDevotionInstructions(context),
+                                icon: const Icon(Icons.help_outline),
+                                label: const Text('How to use')),
+                          ]),
                         ])),
+                const SizedBox(height: 12),
+                Card(
+                    child: ExpansionTile(
+                  leading: const Icon(Icons.route_outlined),
+                  title: const Text('Your devotion in 5 steps'),
+                  subtitle: const Text('Pause · Read · Reflect · Pray · Act'),
+                  childrenPadding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+                  children: const [DevotionInstructions()],
+                )),
                 const SizedBox(height: 20),
                 Card(
                     child: ListTile(
                         contentPadding: const EdgeInsets.all(18),
                         leading: const Icon(Icons.calendar_month_outlined),
-                        title: const Text('Walk with God'),
+                        title: const Text('Weekly reflection'),
                         subtitle: const Text(
-                            'Your weekly reflection · look back with grace'),
+                            'Look back at your week with God and choose a next step.'),
                         trailing: const Icon(Icons.chevron_right),
                         onTap: () => openWeekly())),
                 if (!loading && error == null) dailyJourney(),
                 const SizedBox(height: 28),
-                Text('What are you carrying today?',
-                    style: Theme.of(context).textTheme.titleLarge),
-                const SizedBox(height: 8),
-                const Text(
-                    'Optional. These themes suggest Scripture passages, not a diagnosis.'),
-                const SizedBox(height: 12),
-                Wrap(spacing: 8, runSpacing: 8, children: [
-                  for (final theme in growthThemes)
-                    ActionChip(
-                        label: Text(theme),
-                        onPressed: busy ? null : () => start(theme: theme))
-                ]),
-                const SizedBox(height: 8),
-                const Text(
-                    'Or skip the check-in and begin with your current chapter.',
-                    style: TextStyle(fontSize: 12)),
+                Card(
+                    child: ExpansionTile(
+                  leading: const Icon(Icons.explore_outlined),
+                  title: const Text('Choose a topic instead'),
+                  subtitle:
+                      const Text('Find a passage for what is on your heart.'),
+                  childrenPadding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+                  children: [
+                    const Padding(
+                        padding: EdgeInsets.only(bottom: 12),
+                        child: Text(
+                            'Tap a topic to start a guided devotion with a suggested passage.')),
+                    Wrap(spacing: 8, runSpacing: 8, children: [
+                      for (final theme in growthThemes)
+                        ActionChip(
+                            label: Text(theme),
+                            onPressed: busy ? null : () => start(theme: theme))
+                    ]),
+                  ],
+                )),
                 const SizedBox(height: 28),
                 Row(children: [
                   Expanded(
-                      child: Text('My prayers & sessions',
+                      child: Text('Your journal',
                           style: Theme.of(context).textTheme.titleLarge)),
                   IconButton(
                       tooltip: 'Write a prayer',
@@ -372,14 +424,32 @@ class _GrowthPageState extends State<GrowthPage> {
                       icon: const Icon(Icons.add))
                 ]),
                 if (loading) const LinearProgressIndicator(),
+                const Text(
+                    'Open a saved entry to continue writing or revisit a prayer.'),
+                const SizedBox(height: 12),
+                Wrap(spacing: 8, runSpacing: 8, children: [
+                  for (final filter in [
+                    'All',
+                    'Devotions',
+                    'Prayers',
+                    'Weekly'
+                  ])
+                    ChoiceChip(
+                        label: Text(filter),
+                        selected: journalFilter == filter,
+                        onSelected: (_) =>
+                            setState(() => journalFilter = filter)),
+                ]),
+                const SizedBox(height: 12),
                 if (error != null)
                   TextButton(onPressed: reload, child: Text(error!)),
-                if (!loading && entries.isEmpty)
-                  const Padding(
+                if (!loading && error == null && journalEntries.isEmpty)
+                  Padding(
                       padding: EdgeInsets.symmetric(vertical: 20),
-                      child: Text(
-                          'Your saved moments will appear here. There is no streak to maintain.')),
-                for (final entry in entries)
+                      child: Text(journalFilter == 'All'
+                          ? 'Your journal starts here. Start a devotion or write a prayer above; it will appear here automatically.'
+                          : 'No ${journalFilter.toLowerCase()} saved yet. Try another filter or start a new entry.')),
+                for (final entry in journalEntries)
                   Card(
                       margin: const EdgeInsets.only(bottom: 12),
                       elevation: 0,
@@ -554,7 +624,7 @@ class _GrowthEditorState extends State<GrowthEditor>
   Widget build(BuildContext context) {
     final card = growthCard(entry.cardId);
     final session = entry.kind == 'session';
-    final steps = ['Pause', 'Read', 'Reflect', 'Pray', 'Act'];
+    final steps = devotionSteps.map((step) => step.title).toList();
     return PopScope(
         canPop: allowPop,
         onPopInvokedWithResult: (didPop, _) {
@@ -564,6 +634,11 @@ class _GrowthEditorState extends State<GrowthEditor>
             appBar: AppBar(
                 title: Text(session ? entry.title : 'My prayer'),
                 actions: [
+                  if (session)
+                    IconButton(
+                        tooltip: 'How to use Devotion',
+                        icon: const Icon(Icons.help_outline),
+                        onPressed: () => showDevotionInstructions(context)),
                   IconButton(
                       tooltip: 'Preview sharing',
                       icon: const Icon(Icons.ios_share),
