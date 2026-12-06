@@ -39,6 +39,7 @@ import 'features/assessment/assessment_controller.dart';
 import 'features/growth/growth_share.dart';
 import 'features/focus/focus_controller.dart';
 import 'features/focus/focus_page.dart';
+import 'features/videos/bible_videos_page.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -1285,6 +1286,36 @@ class _SelahAppState extends State<SelahApp> {
                                 .onSurfaceVariant)),
                   ])));
 
+  Future<void> openVideos({String? reference}) async {
+    await chapterAudio.stop();
+    if (!mounted) return;
+    final edition = selectedBible;
+    await Navigator.of(navigatorKey.currentContext!)
+        .push(MaterialPageRoute<void>(
+            builder: (videoContext) => BibleVideosPage(
+                  database: database,
+                  book: reference?.split('.').first,
+                  onRead: (video) {
+                    Navigator.of(videoContext).pop();
+                    openReference(video.passage);
+                  },
+                  onReflect: (video) {
+                    final entry = GrowthEntry.create(
+                        kind: 'session',
+                        title: 'Reflect: ${video.title}',
+                        translation: edition.id,
+                        reference: '${video.passage}.1');
+                    entry.step = 2;
+                    Navigator.of(videoContext).push(MaterialPageRoute<void>(
+                        builder: (_) => GrowthEditor(
+                            database: database,
+                            bible: edition,
+                            entry: entry,
+                            onRead: readGrowthPassage)));
+                  },
+                )));
+  }
+
   Widget home(BuildContext context) {
     final completed = history.where((entry) => entry.completed).length;
     return centered(CustomScrollView(
@@ -1371,6 +1402,17 @@ class _SelahAppState extends State<SelahApp> {
                             'Five levels · Learn, reflect, and grow in understanding'),
                         trailing: const Icon(Icons.chevron_right),
                         onTap: () => openAssessments())),
+                Card(
+                    child: ListTile(
+                  contentPadding: const EdgeInsets.all(20),
+                  leading: const Icon(Icons.ondemand_video_outlined, size: 32),
+                  title: const Text('Discover with BibleProject'),
+                  subtitle: const Text(
+                      'Watch. Read. Reflect.\nEnglish and Tagalog video collections.'),
+                  isThreeLine: true,
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => openVideos(),
+                )),
                 const SizedBox(height: 24),
                 Card(
                     margin: EdgeInsets.zero,
@@ -2148,6 +2190,15 @@ class _SelahAppState extends State<SelahApp> {
               }
             },
             actions: [
+              ListTile(
+                leading: const Icon(Icons.ondemand_video_outlined),
+                title: const Text('Explore with videos'),
+                subtitle: const Text('Curated BibleProject collections'),
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  openVideos(reference: verse);
+                },
+              ),
               ListTile(
                 leading: const Icon(Icons.bookmark_outline),
                 title: Text(

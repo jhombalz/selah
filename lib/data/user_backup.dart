@@ -144,6 +144,14 @@ class UserBackup {
         case 'readerTranslation':
           _translation(value);
         default:
+          if (entry.key.startsWith('savedVideo:')) {
+            if (!RegExp(r'^savedVideo:[A-Za-z0-9_-]{11}$')
+                    .hasMatch(entry.key) ||
+                value != 'true') {
+              throw const FormatException('Invalid saved video.');
+            }
+            break;
+          }
           if (!entry.key.startsWith('memory:')) {
             throw const FormatException(
                 'The backup contains an unsupported preference.');
