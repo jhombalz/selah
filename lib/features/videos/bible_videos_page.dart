@@ -7,14 +7,17 @@ import '../../data/user_database.dart';
 
 class BibleVideosPage extends StatefulWidget {
   final UserDatabase database;
-  final String? book;
+  final String? reference, referenceLabel;
+  final String initialLanguage;
   final void Function(BibleVideo) onRead, onReflect;
   const BibleVideosPage(
       {super.key,
       required this.database,
       required this.onRead,
       required this.onReflect,
-      this.book});
+      this.reference,
+      this.referenceLabel,
+      this.initialLanguage = 'English'});
   @override
   State<BibleVideosPage> createState() => _BibleVideosPageState();
 }
@@ -25,6 +28,7 @@ class _BibleVideosPageState extends State<BibleVideosPage>
   String language = 'English';
   final saved = <String>{};
   bool savedOnly = false, ready = false, saving = false;
+  bool showAll = false;
   int index = 0;
   int visibleCount = 10;
   double overscroll = 0;
@@ -35,13 +39,14 @@ class _BibleVideosPageState extends State<BibleVideosPage>
         .where((v) =>
             v.language == language && (!savedOnly || saved.contains(v.id)))
         .toList();
-    if (widget.book != null) {
-      final matching =
-          list.where((v) => v.passage.startsWith('${widget.book}.')).toList();
-      list.removeWhere((v) => matching.contains(v));
-      list.insertAll(0, matching);
+    final ranked = rankBibleVideos(list, widget.reference);
+    final related = ranked
+        .where((video) => video.match(widget.reference) != VideoMatch.general)
+        .toList();
+    if (widget.reference != null && !showAll && related.isNotEmpty) {
+      return related;
     }
-    return list;
+    return ranked;
   }
 
   List<BibleVideo> get videos => availableVideos.take(visibleCount).toList();
@@ -57,6 +62,9 @@ class _BibleVideosPageState extends State<BibleVideosPage>
   @override
   void initState() {
     super.initState();
+    language = ['English', 'Tagalog'].contains(widget.initialLanguage)
+        ? widget.initialLanguage
+        : 'English';
     WidgetsBinding.instance.addObserver(this);
     load();
   }
@@ -188,6 +196,29 @@ class _BibleVideosPageState extends State<BibleVideosPage>
               ? const Center(
                   child: Text('No saved videos in this language yet.'))
               : Column(children: [
+                  if (widget.reference != null)
+                    Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                        child: Column(children: [
+                          Text(
+                              'For ${widget.referenceLabel ?? widget.reference}',
+                              textAlign: TextAlign.center,
+                              style: Theme.of(context).textTheme.titleSmall),
+                          const SizedBox(height: 4),
+                          Text(
+                              matchSummary(items.first.match(widget.reference)),
+                              textAlign: TextAlign.center,
+                              style: Theme.of(context).textTheme.bodySmall),
+                          if (items.any((video) =>
+                              video.match(widget.reference) !=
+                              VideoMatch.general))
+                            TextButton(
+                                onPressed: () =>
+                                    reset(() => showAll = !showAll),
+                                child: Text(showAll
+                                    ? 'Show related videos'
+                                    : 'Browse all videos')),
+                        ])),
                   Padding(
                       padding: const EdgeInsets.all(8),
                       child: Text(
@@ -210,7 +241,7 @@ class _BibleVideosPageState extends State<BibleVideosPage>
                             }),
                             itemBuilder: (context, i) => i == items.length
                                 ? Center(
-                                    child: Padding(
+                                    child: SingleChildScrollView(
                                         padding: const EdgeInsets.all(24),
                                         child: Column(
                                             mainAxisSize: MainAxisSize.min,
@@ -293,6 +324,13 @@ class _BibleVideosPageState extends State<BibleVideosPage>
   Widget videoCard(BibleVideo video, int i) =>
       Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(video.title, style: Theme.of(context).textTheme.headlineSmall),
+        if (widget.reference != null) ...[
+          const SizedBox(height: 8),
+          Text(matchLabel(video.match(widget.reference)),
+              style: TextStyle(
+                  color: Theme.of(context).colorScheme.primary,
+                  fontWeight: FontWeight.w600)),
+        ],
         const SizedBox(height: 16),
         ClipRRect(
           borderRadius: BorderRadius.circular(16),
@@ -359,4 +397,27 @@ class _BibleVideosPageState extends State<BibleVideosPage>
               label: const Text('Reflect')),
         ]),
       ]);
+
+  String matchLabel(VideoMatch match) => switch (match) {
+        VideoMatch.passage => 'Covers your selected passage',
+        VideoMatch.chapter => 'Covers your selected chapter',
+        VideoMatch.book =>
+          VideoSelection.tryParse(widget.reference)?.chapter == null
+              ? 'About your selected book'
+              : 'Related to your selected book',
+        VideoMatch.general =>
+          'General collection · not matched to this selection',
+      };
+
+  String matchSummary(VideoMatch match) => switch (match) {
+        VideoMatch.passage => 'Videos covering this passage appear first.',
+        VideoMatch.chapter =>
+          'Videos covering this chapter appear first. They may discuss a broader passage.',
+        VideoMatch.book => VideoSelection.tryParse(widget.reference)?.chapter ==
+                null
+            ? 'Videos about this book.'
+            : 'No closer match for this selection. Showing videos about the book.',
+        VideoMatch.general =>
+          'No matching video in this language yet. Browse the general collection instead.',
+      };
 }

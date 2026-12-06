@@ -1294,17 +1294,38 @@ class _SelahAppState extends State<SelahApp> {
         .push(MaterialPageRoute<void>(
             builder: (videoContext) => BibleVideosPage(
                   database: database,
-                  book: reference?.split('.').first,
+                  reference: reference,
+                  referenceLabel: reference == null
+                      ? null
+                      : reference.split('.').length == 3
+                          ? edition.reference(reference)
+                          : reference.contains('.')
+                              ? chapterLabel(reference)
+                              : edition.books
+                                  .firstWhere((book) => book.id == reference)
+                                  .name,
+                  initialLanguage:
+                      edition.language.toLowerCase().contains('tagalog')
+                          ? 'Tagalog'
+                          : 'English',
                   onRead: (video) {
                     Navigator.of(videoContext).pop();
-                    openReference(video.passage);
+                    final selected = video.referenceFor(reference);
+                    final parts = selected.split('.');
+                    openChapter(
+                        edition.books.indexWhere((book) => book.id == parts[0]),
+                        int.parse(parts[1]) - 1,
+                        targetVerse: parts.length == 3 ? selected : null);
                   },
                   onReflect: (video) {
                     final entry = GrowthEntry.create(
                         kind: 'session',
                         title: 'Reflect: ${video.title}',
                         translation: edition.id,
-                        reference: '${video.passage}.1');
+                        reference:
+                            video.referenceFor(reference).split('.').length == 3
+                                ? video.referenceFor(reference)
+                                : '${video.referenceFor(reference)}.1');
                     entry.step = 2;
                     Navigator.of(videoContext).push(MaterialPageRoute<void>(
                         builder: (_) => GrowthEditor(
@@ -2028,6 +2049,13 @@ class _SelahAppState extends State<SelahApp> {
                                   }
                                 }),
                             const SizedBox(height: 12),
+                            TextButton.icon(
+                              onPressed: () =>
+                                  openVideos(reference: chapterReference),
+                              icon: const Icon(Icons.ondemand_video_outlined),
+                              label: const Text(
+                                  'Explore this chapter with videos'),
+                            ),
                             TextButton(
                                 onPressed: () => showCopyright(context),
                                 child: const Text('Bible copyright & license')),

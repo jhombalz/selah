@@ -1,10 +1,138 @@
 /// Curated official BibleProject videos. Videos remain hosted by YouTube.
 class BibleVideo {
   final String id, title, language, passage;
-  const BibleVideo(this.id, this.title, this.language, this.passage);
+  final List<VideoCoverage>? coverageRanges;
+  const BibleVideo(this.id, this.title, this.language, this.passage,
+      {this.coverageRanges});
   String get url => 'https://www.youtube.com/watch?v=$id';
   String get saveKey => 'savedVideo:$id';
+  List<VideoCoverage> get coverage {
+    if (coverageRanges != null) return coverageRanges!;
+    final last = _lastChapter[id];
+    if (last == null) return const [];
+    final parts = passage.split('.');
+    return [
+      VideoCoverage(parts[0], int.parse(parts[1]), last),
+      if (id == '7RNlfaRVrbI') const VideoCoverage('2KI', 1, 25),
+      if (id == 'M8nLHKhl0h0') const VideoCoverage('NEH', 1, 13),
+    ];
+  }
+
+  VideoMatch match(String? reference) {
+    final selected = VideoSelection.tryParse(reference);
+    if (selected == null) return VideoMatch.general;
+    var best = VideoMatch.general;
+    for (final range in coverage) {
+      final result = range.match(selected);
+      if (result.index < best.index) best = result;
+    }
+    return best;
+  }
+
+  /// Keep the reader's selection when the video covers its chapter.
+  String referenceFor(String? reference) =>
+      match(reference).index <= VideoMatch.chapter.index ? reference! : passage;
 }
+
+enum VideoMatch { passage, chapter, book, general }
+
+class VideoSelection {
+  final String book;
+  final int? chapter, firstVerse, lastVerse;
+  const VideoSelection(
+      this.book, this.chapter, this.firstVerse, this.lastVerse);
+  static VideoSelection? tryParse(String? reference) {
+    if (reference == null) return null;
+    final match = RegExp(
+            r'^([1-3]?[A-Z]{2,3})(?:\.([1-9]\d*)(?:\.([1-9]\d*)(?:-([1-9]\d*))?)?)?$')
+        .firstMatch(reference);
+    if (match == null) return null;
+    final first = int.tryParse(match[3] ?? '');
+    final last = int.tryParse(match[4] ?? match[3] ?? '');
+    if (first != null && last! < first) return null;
+    return VideoSelection(match[1]!, int.tryParse(match[2] ?? ''), first, last);
+  }
+}
+
+class VideoCoverage {
+  final String book;
+  final int firstChapter, lastChapter;
+  final int? firstVerse, lastVerse;
+  const VideoCoverage(this.book, this.firstChapter, this.lastChapter,
+      {this.firstVerse, this.lastVerse});
+  VideoMatch match(VideoSelection selected) {
+    if (book != selected.book) return VideoMatch.general;
+    final chapter = selected.chapter;
+    if (chapter == null || chapter < firstChapter || chapter > lastChapter) {
+      return VideoMatch.book;
+    }
+    // Only claim passage-specific coverage when explicit verse metadata exists
+    // and covers the whole selection. The current catalog is chapter-based.
+    if (firstVerse != null && lastVerse != null) {
+      if (firstChapter != lastChapter) return VideoMatch.book;
+      if (selected.firstVerse != null &&
+          selected.firstVerse! >= firstVerse! &&
+          selected.lastVerse! <= lastVerse!) {
+        return VideoMatch.passage;
+      }
+      return selected.firstVerse == null ? VideoMatch.chapter : VideoMatch.book;
+    }
+    return VideoMatch.chapter;
+  }
+}
+
+/// Stable relevance ordering: preserve editorial order within each match group.
+List<BibleVideo> rankBibleVideos(
+        Iterable<BibleVideo> videos, String? reference) =>
+    [
+      for (final match in VideoMatch.values)
+        ...videos.where((video) => video.match(reference) == match),
+    ];
+
+// Chapter coverage of the official overviews/narrative videos, not verse-level
+// timestamps or claims that a video explains every individual verse.
+const _lastChapter = <String, int>{
+  'GQI72THyO5I': 11,
+  'F4isSyennFo': 50,
+  'jH_aojNJM3E': 18,
+  'oNpTha80yyE': 40,
+  '3Dv4-n6OYGI': 13,
+  'HGHqu9-DtXk': 16,
+  'XIb_dCIxzr0': 9,
+  'G-2e9mMf7E8': 12,
+  'CGbNw855ksw': 12,
+  'Z-17KxpjL0Q': 28,
+  'IJ-FekWUZzE': 27,
+  'q5QEH9bH8AU': 34,
+  'JqOqJlFF_eU': 24,
+  'kOYy8iCfIJ4': 21,
+  '0h1eoBeR4Jk': 4,
+  'QJOju5Dw0V0': 31,
+  'YvoWDXNDJgs': 24,
+  'j9phNEaPrv8': 150,
+  'AzmYV8GNAIM': 31,
+  'lrsQ1tc-2wk': 12,
+  '_VSQGDCjT-c': 11,
+  'kXECjNcyaf0': 50,
+  '2JFsmOzkxU0': 18,
+  'YlblwKYQ2kA': 40,
+  'YU5vPxcWhhw': 2,
+  'OI4qXKCSiWk': 9,
+  '0krrutkHz5I': 19,
+  'QYWiL7LUNLA': 23,
+  'uWIb6-_mec0': 24,
+  'daSKx5N8cgE': 7,
+  '5icr95b96Hc': 27,
+  'CMQl7s_lngU': 36,
+  'V0n1QC4tAlo': 34,
+  'QRLZaUdyH8M': 24,
+  's12w420uz_M': 21,
+  'aIEj_0ZFwjg': 4,
+  'FJxCsaer1L4': 31,
+  'KYPF_b8yRn4': 24,
+  '7RNlfaRVrbI': 22,
+  'M8nLHKhl0h0': 10,
+};
 
 const bibleVideos = <BibleVideo>[
   BibleVideo('GQI72THyO5I', 'Genesis 1–11', 'English', 'GEN.1'),

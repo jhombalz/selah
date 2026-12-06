@@ -22,7 +22,110 @@ void main() {
       final parts = video.passage.split('.');
       final book = bible.books.firstWhere((b) => b.id == parts[0]);
       expect(int.parse(parts[1]), inInclusiveRange(1, book.chapters.length));
+      expect(video.coverage, isNotEmpty);
+      for (final range in video.coverage) {
+        final coveredBook =
+            bible.books.firstWhere((book) => book.id == range.book);
+        expect(range.firstChapter,
+            inInclusiveRange(1, coveredBook.chapters.length));
+        expect(range.lastChapter,
+            inInclusiveRange(range.firstChapter, coveredBook.chapters.length));
+      }
     }
+  });
+
+  test(
+      'Chapter boundaries prioritize the right overview without exact-verse claims',
+      () {
+    final english = bibleVideos.where((video) => video.language == 'English');
+    expect(rankBibleVideos(english, 'GEN.11.1').first.id, 'GQI72THyO5I');
+    expect(rankBibleVideos(english, 'GEN.12.1-3').first.id, 'F4isSyennFo');
+    expect(rankBibleVideos(english, 'GEN.12').first.id, 'F4isSyennFo');
+    expect(rankBibleVideos(english, 'GEN.12.1').first.match('GEN.12.1'),
+        VideoMatch.chapter);
+    expect(rankBibleVideos(english, 'ACT.13.1').first.id, 'Z-17KxpjL0Q');
+    final tagalog = bibleVideos.where((video) => video.language == 'Tagalog');
+    expect(rankBibleVideos(tagalog, 'LUK.2.11').first.id, 'YU5vPxcWhhw');
+    expect(rankBibleVideos(tagalog, 'LUK.24.1-3').first.id, 'uWIb6-_mec0');
+    expect(rankBibleVideos(tagalog, 'NEH.3').first.id, 'M8nLHKhl0h0');
+    expect(rankBibleVideos(tagalog, '2KI.5').first.id, '7RNlfaRVrbI');
+    expect(rankBibleVideos(english, 'GEN').first.match('GEN'), VideoMatch.book);
+    expect(rankBibleVideos(english, 'ZEC.1.1'), orderedEquals(english));
+    expect(rankBibleVideos(english, 'GEN.0.1'), orderedEquals(english));
+  });
+
+  test(
+      'Explicit passage metadata ranks ahead of chapter coverage and requires containment',
+      () {
+    const passage = BibleVideo('testpassage', 'A passage', 'English', 'LUK.2',
+        coverageRanges: [
+          VideoCoverage('LUK', 2, 2, firstVerse: 8, lastVerse: 20)
+        ]);
+    final chapter =
+        bibleVideos.firstWhere((video) => video.id == 'YU5vPxcWhhw');
+    expect(rankBibleVideos([chapter, passage], 'LUK.2.11-14').first, passage);
+    expect(passage.match('LUK.2.7-14'), VideoMatch.book);
+    expect(passage.match('LUK.2.21'), VideoMatch.book);
+    expect(passage.match('LUK.2.14-11'), VideoMatch.general);
+    expect(chapter.referenceFor('LUK.2.11'), 'LUK.2.11');
+    expect(chapter.referenceFor('LUK.2'), 'LUK.2');
+    expect(chapter.referenceFor('JHN.1.1'), 'LUK.1');
+  });
+
+  testWidgets(
+      'Selected verse opens related chapter coverage with a full-collection option',
+      (tester) async {
+    final db = UserDatabase(NativeDatabase.memory());
+    addTearDown(db.close);
+    await tester.pumpWidget(MaterialApp(
+        home: BibleVideosPage(
+            database: db,
+            reference: 'LUK.2.11',
+            referenceLabel: 'Luke 2:11',
+            initialLanguage: 'Tagalog',
+            onRead: (_) {},
+            onReflect: (_) {})));
+    await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 150)));
+    await tester.pumpAndSettle();
+    expect(find.text('For Luke 2:11'), findsOneWidget);
+    expect(find.text('1 / 5'), findsOneWidget);
+    expect(find.text('Covers your selected chapter'), findsWidgets);
+    expect(find.text('Covers your selected passage'), findsNothing);
+    expect(
+        find.text(
+            bibleVideos.firstWhere((video) => video.id == 'YU5vPxcWhhw').title),
+        findsOneWidget);
+    await tester.tap(find.text('Browse all videos'));
+    await tester.pumpAndSettle();
+    expect(find.text('1 / 10'), findsOneWidget);
+    await tester.tap(find.text('Show related videos'));
+    await tester.pumpAndSettle();
+    expect(find.text('1 / 5'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'Missing passage coverage clearly identifies the general collection',
+      (tester) async {
+    final db = UserDatabase(NativeDatabase.memory());
+    addTearDown(db.close);
+    await tester.pumpWidget(MaterialApp(
+        home: BibleVideosPage(
+            database: db,
+            reference: 'ZEC.1.1',
+            referenceLabel: 'Zechariah 1:1',
+            onRead: (_) {},
+            onReflect: (_) {})));
+    await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 150)));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('No matching video in this language yet.'),
+        findsOneWidget);
+    expect(find.text('General collection · not matched to this selection'),
+        findsWidgets);
+    expect(find.text('Browse all videos'), findsNothing);
+    expect(tester.takeException(), isNull);
   });
 
   test('Saved links survive database reopen data and backup restore', () async {
