@@ -223,6 +223,11 @@ void main() {
     expect(find.text('0 of 1,189 chapters marked as read'), findsOneWidget);
     await tester.scrollUntilVisible(find.text('Continue Reading'), -200,
         scrollable: find.byType(Scrollable).first);
+    await tester.pumpAndSettle();
+    await Scrollable.ensureVisible(
+        tester.element(find.text('Continue Reading')),
+        alignment: .5);
+    await tester.pumpAndSettle();
     await tapAndSave(tester, find.text('Continue Reading'));
     expect(find.byKey(const ValueKey('verse-JHN.3.1')), findsOneWidget);
     await tester.runAsync(() => tester.ensureVisible(

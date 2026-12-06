@@ -9,6 +9,11 @@ class BibleVideosPage extends StatefulWidget {
   final UserDatabase database;
   final String? reference, referenceLabel;
   final String initialLanguage;
+  final List<BibleVideo>? catalog;
+  final Widget? extraHeader;
+  final VoidCallback? onLoadMore;
+  final ValueChanged<String>? onLanguageChanged;
+  final bool hasMore, loadingMore;
   final void Function(BibleVideo) onRead, onReflect;
   const BibleVideosPage(
       {super.key,
@@ -17,7 +22,13 @@ class BibleVideosPage extends StatefulWidget {
       required this.onReflect,
       this.reference,
       this.referenceLabel,
-      this.initialLanguage = 'English'});
+      this.initialLanguage = 'English',
+      this.catalog,
+      this.extraHeader,
+      this.onLoadMore,
+      this.onLanguageChanged,
+      this.hasMore = false,
+      this.loadingMore = false});
   @override
   State<BibleVideosPage> createState() => _BibleVideosPageState();
 }
@@ -35,10 +46,23 @@ class _BibleVideosPageState extends State<BibleVideosPage>
   bool turningPage = false;
   YoutubePlayerController? player;
   List<BibleVideo> get availableVideos {
-    final list = bibleVideos
+    final source = widget.catalog ?? bibleVideos;
+    final savedCatalog = {
+      for (final video in [...bibleVideos, ...?widget.catalog]) video.id: video
+    };
+    final candidates = savedOnly
+        ? [
+            for (final id in saved)
+              savedCatalog[id] ??
+                  BibleVideo(id, 'Saved YouTube video', language, '',
+                      isSearchResult: true)
+          ]
+        : source;
+    final list = candidates
         .where((v) =>
             v.language == language && (!savedOnly || saved.contains(v.id)))
         .toList();
+    if (widget.catalog != null || savedOnly) return list;
     final ranked = rankBibleVideos(list, widget.reference);
     final related = ranked
         .where((video) => video.match(widget.reference) != VideoMatch.general)
@@ -52,11 +76,23 @@ class _BibleVideosPageState extends State<BibleVideosPage>
   List<BibleVideo> get videos => availableVideos.take(visibleCount).toList();
 
   void loadMore() {
-    if (visibleCount >= availableVideos.length) return;
+    if (visibleCount >= availableVideos.length) {
+      widget.onLoadMore?.call();
+      return;
+    }
     setState(() {
       stop();
       visibleCount += 10;
     });
+  }
+
+  @override
+  void didUpdateWidget(covariant BibleVideosPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.catalog != null &&
+        widget.catalog!.length > (oldWidget.catalog?.length ?? 0)) {
+      visibleCount = widget.catalog!.length;
+    }
   }
 
   @override
@@ -74,9 +110,11 @@ class _BibleVideosPageState extends State<BibleVideosPage>
       final data = await widget.database.load();
       if (!mounted) return;
       setState(() {
-        saved.addAll(bibleVideos
-            .where((v) => data.preferences[v.saveKey] == 'true')
-            .map((v) => v.id));
+        saved.addAll(data.preferences.entries
+            .where((entry) =>
+                RegExp(r'^savedVideo:[A-Za-z0-9_-]{11}$').hasMatch(entry.key) &&
+                entry.value == 'true')
+            .map((entry) => entry.key.substring('savedVideo:'.length)));
         ready = true;
       });
     } catch (_) {
@@ -183,7 +221,12 @@ class _BibleVideosPageState extends State<BibleVideosPage>
                 .map((s) => DropdownMenuItem(value: s, child: Text(s)))
                 .toList(),
             onChanged: (s) {
-              if (s != null) reset(() => language = s);
+              if (s == null) return;
+              if (widget.onLanguageChanged != null) {
+                widget.onLanguageChanged!(s);
+              } else {
+                reset(() => language = s);
+              }
             }),
         IconButton(
             tooltip: savedOnly ? 'Show all videos' : 'Saved videos',
@@ -196,34 +239,47 @@ class _BibleVideosPageState extends State<BibleVideosPage>
               ? const Center(
                   child: Text('No saved videos in this language yet.'))
               : Column(children: [
-                  if (widget.reference != null)
-                    Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                  ConstrainedBox(
+                    constraints: BoxConstraints(
+                        maxHeight: MediaQuery.sizeOf(context).height * .4),
+                    child: SingleChildScrollView(
                         child: Column(children: [
-                          Text(
-                              'For ${widget.referenceLabel ?? widget.reference}',
-                              textAlign: TextAlign.center,
-                              style: Theme.of(context).textTheme.titleSmall),
-                          const SizedBox(height: 4),
-                          Text(
-                              matchSummary(items.first.match(widget.reference)),
-                              textAlign: TextAlign.center,
-                              style: Theme.of(context).textTheme.bodySmall),
-                          if (items.any((video) =>
-                              video.match(widget.reference) !=
-                              VideoMatch.general))
-                            TextButton(
-                                onPressed: () =>
-                                    reset(() => showAll = !showAll),
-                                child: Text(showAll
-                                    ? 'Show related videos'
-                                    : 'Browse all videos')),
-                        ])),
-                  Padding(
-                      padding: const EdgeInsets.all(8),
-                      child: Text(
-                          'BibleProject · Internet required · Swipe up to explore',
-                          style: Theme.of(context).textTheme.bodySmall)),
+                      if (widget.extraHeader != null) widget.extraHeader!,
+                      if (widget.reference != null)
+                        Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                            child: Column(children: [
+                              Text(
+                                  'For ${widget.referenceLabel ?? widget.reference}',
+                                  textAlign: TextAlign.center,
+                                  style:
+                                      Theme.of(context).textTheme.titleSmall),
+                              const SizedBox(height: 4),
+                              Text(
+                                  widget.catalog == null
+                                      ? matchSummary(
+                                          items.first.match(widget.reference))
+                                      : 'Search results may mention the selected reference or a broader chapter/book. Review the teaching in context.',
+                                  textAlign: TextAlign.center,
+                                  style: Theme.of(context).textTheme.bodySmall),
+                              if (widget.catalog == null &&
+                                  items.any((video) =>
+                                      video.match(widget.reference) !=
+                                      VideoMatch.general))
+                                TextButton(
+                                    onPressed: () =>
+                                        reset(() => showAll = !showAll),
+                                    child: Text(showAll
+                                        ? 'Show related videos'
+                                        : 'Browse all videos')),
+                            ])),
+                      Padding(
+                          padding: const EdgeInsets.all(8),
+                          child: Text(
+                              '${widget.catalog == null ? 'BibleProject' : 'YouTube'} · Internet required · Swipe up to explore',
+                              style: Theme.of(context).textTheme.bodySmall)),
+                    ])),
+                  ),
                   Expanded(
                       child: NotificationListener<ScrollStartNotification>(
                           onNotification: (notification) {
@@ -255,13 +311,18 @@ class _BibleVideosPageState extends State<BibleVideosPage>
                                                   'What will you carry into your day?'),
                                               const SizedBox(height: 20),
                                               if (items.length <
-                                                  availableVideos.length)
+                                                      availableVideos.length ||
+                                                  (!savedOnly &&
+                                                      widget.hasMore))
                                                 FilledButton.icon(
-                                                  onPressed: loadMore,
+                                                  onPressed: widget.loadingMore
+                                                      ? null
+                                                      : loadMore,
                                                   icon: const Icon(
                                                       Icons.add_rounded),
-                                                  label: const Text(
-                                                      'Load more videos'),
+                                                  label: Text(widget.loadingMore
+                                                      ? 'Loading videos…'
+                                                      : 'Load more videos'),
                                                 )
                                               else
                                                 const Text(
@@ -326,7 +387,16 @@ class _BibleVideosPageState extends State<BibleVideosPage>
         Text(video.title, style: Theme.of(context).textTheme.headlineSmall),
         if (widget.reference != null) ...[
           const SizedBox(height: 8),
-          Text(matchLabel(video.match(widget.reference)),
+          Text(
+              video.isSearchResult
+                  ? switch (video.searchScope) {
+                      'verse' => 'Verse reference match · title or description',
+                      'chapter' =>
+                        'Chapter fallback · not an exact verse match',
+                      'book' => 'Book fallback · broader teaching',
+                      _ => 'General Bible video',
+                    }
+                  : matchLabel(video.match(widget.reference)),
               style: TextStyle(
                   color: Theme.of(context).colorScheme.primary,
                   fontWeight: FontWeight.w600)),
@@ -357,13 +427,18 @@ class _BibleVideosPageState extends State<BibleVideosPage>
                                   }))))),
         ),
         const SizedBox(height: 12),
-        const Text(
-            'BibleProject is the author and owner of this content. To find more BibleProject resources, visit bibleproject.com.',
+        Text(
+            video.sourceName.toLowerCase().contains('bibleproject')
+                ? 'BibleProject is the author and owner of this content. To find more BibleProject resources, visit bibleproject.com.'
+                : 'Source: ${video.sourceName}. Video hosted by YouTube. The creator and original controls remain available in the player.',
             style: TextStyle(fontSize: 12)),
         Wrap(spacing: 8, children: [
           TextButton(
-              onPressed: () => external('https://bibleproject.com/'),
-              child: const Text('BibleProject')),
+              onPressed: () => external(
+                  video.sourceName.toLowerCase().contains('bibleproject')
+                      ? 'https://bibleproject.com/'
+                      : video.sourceUrl),
+              child: Text(video.sourceName)),
           TextButton(
               onPressed: () => external(video.url),
               child: const Text('Open on YouTube')),
@@ -376,10 +451,12 @@ class _BibleVideosPageState extends State<BibleVideosPage>
         const SizedBox(height: 12),
         Wrap(spacing: 8, runSpacing: 8, children: [
           FilledButton.icon(
-              onPressed: () {
-                stop();
-                widget.onRead(video);
-              },
+              onPressed: video.referenceFor(widget.reference).isEmpty
+                  ? null
+                  : () {
+                      stop();
+                      widget.onRead(video);
+                    },
               icon: const Icon(Icons.menu_book_outlined),
               label: const Text('Read passage')),
           OutlinedButton.icon(
@@ -389,10 +466,12 @@ class _BibleVideosPageState extends State<BibleVideosPage>
                   : Icons.bookmark_border),
               label: Text(saved.contains(video.id) ? 'Saved' : 'Save')),
           OutlinedButton.icon(
-              onPressed: () {
-                setState(stop);
-                widget.onReflect(video);
-              },
+              onPressed: video.referenceFor(widget.reference).isEmpty
+                  ? null
+                  : () {
+                      setState(stop);
+                      widget.onReflect(video);
+                    },
               icon: const Icon(Icons.edit_note),
               label: const Text('Reflect')),
         ]),

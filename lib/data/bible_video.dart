@@ -2,10 +2,55 @@
 class BibleVideo {
   final String id, title, language, passage;
   final List<VideoCoverage>? coverageRanges;
+  final bool isSearchResult;
+  final String? channelId, channelTitle, searchReference, searchScope;
   const BibleVideo(this.id, this.title, this.language, this.passage,
-      {this.coverageRanges});
+      {this.coverageRanges,
+      this.isSearchResult = false,
+      this.channelId,
+      this.channelTitle,
+      this.searchReference,
+      this.searchScope});
   String get url => 'https://www.youtube.com/watch?v=$id';
   String get saveKey => 'savedVideo:$id';
+  String get sourceName =>
+      channelTitle ?? (isSearchResult ? 'YouTube' : 'BibleProject');
+  String get sourceUrl => channelId == null
+      ? (isSearchResult ? url : 'https://bibleproject.com/')
+      : 'https://www.youtube.com/channel/$channelId';
+
+  factory BibleVideo.fromSearchJson(Map<String, dynamic> json) {
+    final id = json['id'],
+        title = json['title'],
+        channelId = json['channelId'],
+        channelTitle = json['channelTitle'],
+        language = json['language'],
+        reference = json['reference'],
+        scope = json['matchType'];
+    if (id is! String ||
+        !RegExp(r'^[A-Za-z0-9_-]{11}$').hasMatch(id) ||
+        title is! String ||
+        title.isEmpty ||
+        title.length > 500 ||
+        channelId is! String ||
+        !RegExp(r'^UC[A-Za-z0-9_-]{22}$').hasMatch(channelId) ||
+        channelTitle is! String ||
+        channelTitle.isEmpty ||
+        channelTitle.length > 150 ||
+        !['English', 'Tagalog'].contains(language) ||
+        !['verse', 'chapter', 'book', 'general'].contains(scope) ||
+        (reference != null &&
+            (reference is! String ||
+                VideoSelection.tryParse(reference) == null))) {
+      throw const FormatException('Invalid video search result.');
+    }
+    return BibleVideo(id, title, language as String, '',
+        isSearchResult: true,
+        channelId: channelId,
+        channelTitle: channelTitle,
+        searchReference: reference as String?,
+        searchScope: scope as String);
+  }
   List<VideoCoverage> get coverage {
     if (coverageRanges != null) return coverageRanges!;
     final last = _lastChapter[id];
@@ -19,6 +64,17 @@ class BibleVideo {
   }
 
   VideoMatch match(String? reference) {
+    if (isSearchResult) {
+      if (reference == null || reference != searchReference) {
+        return VideoMatch.general;
+      }
+      return switch (searchScope) {
+        'verse' => VideoMatch.passage,
+        'chapter' => VideoMatch.chapter,
+        'book' => VideoMatch.book,
+        _ => VideoMatch.general,
+      };
+    }
     final selected = VideoSelection.tryParse(reference);
     if (selected == null) return VideoMatch.general;
     var best = VideoMatch.general;
@@ -30,8 +86,15 @@ class BibleVideo {
   }
 
   /// Keep the reader's selection when the video covers its chapter.
-  String referenceFor(String? reference) =>
-      match(reference).index <= VideoMatch.chapter.index ? reference! : passage;
+  String referenceFor(String? reference) => isSearchResult
+      ? searchReference == null
+          ? ''
+          : searchReference!.contains('.')
+              ? searchReference!
+              : '$searchReference.1'
+      : match(reference).index <= VideoMatch.chapter.index
+          ? reference!
+          : passage;
 }
 
 enum VideoMatch { passage, chapter, book, general }

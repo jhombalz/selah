@@ -39,7 +39,8 @@ import 'features/assessment/assessment_controller.dart';
 import 'features/growth/growth_share.dart';
 import 'features/focus/focus_controller.dart';
 import 'features/focus/focus_page.dart';
-import 'features/videos/bible_videos_page.dart';
+import 'features/videos/online_bible_videos_page.dart';
+import 'data/video_search.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -1290,9 +1291,11 @@ class _SelahAppState extends State<SelahApp> {
     await chapterAudio.stop();
     if (!mounted) return;
     final edition = selectedBible;
+    final videoSearch = VideoSearchRepository();
     await Navigator.of(navigatorKey.currentContext!)
         .push(MaterialPageRoute<void>(
-            builder: (videoContext) => BibleVideosPage(
+            builder: (videoContext) => OnlineBibleVideosPage(
+                  repository: videoSearch,
                   database: database,
                   reference: reference,
                   referenceLabel: reference == null
@@ -1427,9 +1430,9 @@ class _SelahAppState extends State<SelahApp> {
                     child: ListTile(
                   contentPadding: const EdgeInsets.all(20),
                   leading: const Icon(Icons.ondemand_video_outlined, size: 32),
-                  title: const Text('Discover with BibleProject'),
+                  title: const Text('Discover with videos'),
                   subtitle: const Text(
-                      'Watch. Read. Reflect.\nEnglish and Tagalog video collections.'),
+                      'Find Bible teaching on YouTube or explore BibleProject.\nWatch. Read. Reflect.'),
                   isThreeLine: true,
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => openVideos(),
@@ -2221,7 +2224,7 @@ class _SelahAppState extends State<SelahApp> {
               ListTile(
                 leading: const Icon(Icons.ondemand_video_outlined),
                 title: const Text('Explore with videos'),
-                subtitle: const Text('Curated BibleProject collections'),
+                subtitle: const Text('Search this reference on YouTube'),
                 onTap: () {
                   Navigator.pop(sheetContext);
                   openVideos(reference: verse);
