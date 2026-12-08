@@ -10,8 +10,10 @@ class ReaderToolbar extends StatelessWidget {
       onAudio;
   final bool hasAudio, playing, loading;
   final String audioLabel;
+  final Widget? webActions;
   const ReaderToolbar(
       {super.key,
+      this.webActions,
       required this.chapter,
       required this.abbreviation,
       required this.translation,
@@ -109,6 +111,7 @@ class ReaderToolbar extends StatelessWidget {
                   minimumSize: const Size(40, 40), padding: EdgeInsets.zero),
               child: const Text('AA',
                   style: TextStyle(fontWeight: FontWeight.w600))),
+          if (webActions != null) webActions!,
         ]);
       });
 }

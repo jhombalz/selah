@@ -1,3 +1,6 @@
+import 'features/web/web_app_controller.dart';
+import 'features/web/web_app_actions.dart';
+import 'features/reader/reader_notes_panel.dart';
 import 'features/common/selah_dialog.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
@@ -53,6 +56,7 @@ Future<void> main() async {
 }
 
 class SelahApp extends StatefulWidget {
+  final WebAppController? webController;
   final Bible? initialBible;
   final UserDatabase? database;
   final UserData? initialData;
@@ -60,6 +64,7 @@ class SelahApp extends StatefulWidget {
   final BibleMediaHandler? mediaHandler;
   const SelahApp(
       {super.key,
+      this.webController,
       this.initialBible,
       this.database,
       this.initialData,
@@ -71,6 +76,44 @@ class SelahApp extends StatefulWidget {
 }
 
 class _SelahAppState extends State<SelahApp> {
+  late final webController = widget.webController ?? createWebAppController();
+  final notePanelKey = GlobalKey<ReaderNotesPanelState>();
+  bool notePanelOpen = false;
+  String? noteReference;
+  void webChanged() {
+    if (mounted) setState(() {});
+  }
+
+  Future<void> toggleNotes() async {
+    if (notePanelOpen &&
+        !(await (notePanelKey.currentState?.flush() ?? Future.value(true)))) {
+      return;
+    }
+    if (mounted) {
+      setState(() {
+        notePanelOpen = !notePanelOpen;
+        noteReference = null;
+      });
+    }
+  }
+
+  Future<bool> savePanelNote(
+      String reference, String text, String translation) async {
+    await save(
+        () => database.setNote(
+            reference, text.trim().isEmpty ? null : text.trim(),
+            sourceTranslation: translation), () {
+      if (text.trim().isEmpty) {
+        notes.remove(reference);
+        noteTranslations.remove(reference);
+      } else {
+        notes[reference] = text.trim();
+        noteTranslations.putIfAbsent(reference, () => translation);
+      }
+    });
+    return saveError == null;
+  }
+
   bool dark = false;
   bool readerControlsVisible = true;
   final readerScrollIntent = ReaderScrollIntent();
@@ -698,7 +741,14 @@ class _SelahAppState extends State<SelahApp> {
     save(() => database.setPreferences({key: value}), success);
   }
 
-  void selectPage(int value) {
+  Future<void> selectPage(int value) async {
+    if (value != 1 && notePanelOpen) {
+      if (!(await (notePanelKey.currentState?.flush() ?? Future.value(true)))) {
+        return;
+      }
+      if (!mounted) return;
+      setState(() => notePanelOpen = false);
+    }
     if (value == 0 && page == 0 && homeScroll.hasClients) {
       unawaited(homeScroll.animateTo(0,
           duration: const Duration(milliseconds: 300), curve: Curves.easeOut));
@@ -760,6 +810,7 @@ class _SelahAppState extends State<SelahApp> {
   @override
   void initState() {
     super.initState();
+    webController.addListener(webChanged);
     focus.addListener(focusChanged);
     focus.onAction = (action) {
       pendingFocusAction = action;
@@ -834,6 +885,8 @@ class _SelahAppState extends State<SelahApp> {
 
   @override
   void dispose() {
+    webController.removeListener(webChanged);
+    webController.dispose();
     assessments.dispose();
     focus.removeListener(focusChanged);
     focus.dispose();
@@ -925,6 +978,17 @@ class _SelahAppState extends State<SelahApp> {
   }
 
   Future<void> annotate(String verse) async {
+    if (webController.isWeb) {
+      if (notePanelOpen && notePanelKey.currentState != null) {
+        await notePanelKey.currentState!.select(verse);
+        return;
+      }
+      setState(() {
+        noteReference = verse;
+        notePanelOpen = true;
+      });
+      return;
+    }
     final controller = TextEditingController(text: notes[verse]);
     final route = DialogRoute<void>(
       context: navigatorKey.currentContext!,
@@ -1103,6 +1167,7 @@ class _SelahAppState extends State<SelahApp> {
                           toolbarHeight: 72,
                           title: const SelahBrand(),
                           actions: [
+                            WebAppActions(controller: webController),
                             IconButton(
                               tooltip: dark ? 'Light theme' : 'Dark theme',
                               onPressed: () {
@@ -1119,83 +1184,113 @@ class _SelahAppState extends State<SelahApp> {
                             const SizedBox(width: 16),
                           ],
                         ),
-              body: SafeArea(
-                  top: readingFocus,
-                  bottom: readingFocus,
-                  child: Column(children: [
-                    if (saveError != null)
-                      MaterialBanner(
-                        content: Text(saveError!),
-                        actions: [
-                          TextButton(
-                              onPressed: () => setState(() => saveError = null),
-                              child: const Text('Dismiss'))
-                        ],
-                      ),
-                    Expanded(
-                        child: Row(
-                      children: [
-                        if (wide && !readingFocus)
-                          NavigationRail(
-                            selectedIndex: page,
-                            onDestinationSelected: selectPage,
-                            labelType: NavigationRailLabelType.all,
-                            backgroundColor: Colors.transparent,
-                            destinations: const [
-                              NavigationRailDestination(
-                                  icon: Icon(Icons.home_outlined),
-                                  label: Text('Home')),
-                              NavigationRailDestination(
-                                icon: Icon(Icons.auto_stories_outlined),
-                                label: Text('Bible'),
-                              ),
-                              NavigationRailDestination(
-                                icon: Icon(Icons.spa_outlined),
-                                label: Text('Devotion',
-                                    textAlign: TextAlign.center),
-                              ),
-                              NavigationRailDestination(
-                                icon: Icon(Icons.bookmarks_outlined),
-                                label: Text('Saved'),
-                              ),
-                              NavigationRailDestination(
-                                icon: Icon(Icons.tune),
-                                label: Text('Settings'),
-                              ),
+              body: Stack(children: [
+                Padding(
+                    padding: EdgeInsets.only(
+                        right: notePanelOpen && constraints.maxWidth >= 1100
+                            ? 360
+                            : 0),
+                    child: SafeArea(
+                        top: readingFocus,
+                        bottom: readingFocus,
+                        child: Column(children: [
+                          if (saveError != null)
+                            MaterialBanner(
+                              content: Text(saveError!),
+                              actions: [
+                                TextButton(
+                                    onPressed: () =>
+                                        setState(() => saveError = null),
+                                    child: const Text('Dismiss'))
+                              ],
+                            ),
+                          Expanded(
+                              child: Row(
+                            children: [
+                              if (wide &&
+                                  !readingFocus &&
+                                  !webController.fullscreen)
+                                NavigationRail(
+                                  selectedIndex: page,
+                                  onDestinationSelected: selectPage,
+                                  labelType: NavigationRailLabelType.all,
+                                  backgroundColor: Colors.transparent,
+                                  destinations: const [
+                                    NavigationRailDestination(
+                                        icon: Icon(Icons.home_outlined),
+                                        label: Text('Home')),
+                                    NavigationRailDestination(
+                                      icon: Icon(Icons.auto_stories_outlined),
+                                      label: Text('Bible'),
+                                    ),
+                                    NavigationRailDestination(
+                                      icon: Icon(Icons.spa_outlined),
+                                      label: Text('Devotion',
+                                          textAlign: TextAlign.center),
+                                    ),
+                                    NavigationRailDestination(
+                                      icon: Icon(Icons.bookmarks_outlined),
+                                      label: Text('Saved'),
+                                    ),
+                                    NavigationRailDestination(
+                                      icon: Icon(Icons.tune),
+                                      label: Text('Settings'),
+                                    ),
+                                  ],
+                                ),
+                              Expanded(
+                                  key: const ValueKey('page-content'),
+                                  child: content),
                             ],
-                          ),
-                        Expanded(
-                            key: const ValueKey('page-content'),
-                            child: content),
-                      ],
-                    )),
-                  ])),
-              bottomNavigationBar: wide || readingFocus
-                  ? null
-                  : NavigationBar(
-                      selectedIndex: page,
-                      onDestinationSelected: selectPage,
-                      destinations: const [
-                        NavigationDestination(
-                            icon: Icon(Icons.home_outlined), label: 'Home'),
-                        NavigationDestination(
-                          icon: Icon(Icons.auto_stories_outlined),
-                          label: 'Bible',
+                          )),
+                        ]))),
+                if (notePanelOpen && bible != null)
+                  Positioned(
+                      right: 0,
+                      top: 0,
+                      bottom: 0,
+                      width: constraints.maxWidth >= 1100
+                          ? 360
+                          : constraints.maxWidth.clamp(0, 400).toDouble(),
+                      child: Material(
+                          elevation: 8,
+                          child: ReaderNotesPanel(
+                              key: notePanelKey,
+                              bible: bible!,
+                              notes: notes,
+                              noteTranslations: noteTranslations,
+                              currentChapter: chapterReference,
+                              initialReference: noteReference,
+                              onSave: savePanelNote,
+                              onClose: toggleNotes))),
+              ]),
+              bottomNavigationBar:
+                  wide || readingFocus || webController.fullscreen
+                      ? null
+                      : NavigationBar(
+                          selectedIndex: page,
+                          onDestinationSelected: selectPage,
+                          destinations: const [
+                            NavigationDestination(
+                                icon: Icon(Icons.home_outlined), label: 'Home'),
+                            NavigationDestination(
+                              icon: Icon(Icons.auto_stories_outlined),
+                              label: 'Bible',
+                            ),
+                            NavigationDestination(
+                              icon: Icon(Icons.spa_outlined),
+                              label: 'Devotion',
+                            ),
+                            NavigationDestination(
+                              icon: Icon(Icons.bookmarks_outlined),
+                              label: 'Saved',
+                            ),
+                            NavigationDestination(
+                              icon: Icon(Icons.tune),
+                              label: 'Settings',
+                            ),
+                          ],
                         ),
-                        NavigationDestination(
-                          icon: Icon(Icons.spa_outlined),
-                          label: 'Devotion',
-                        ),
-                        NavigationDestination(
-                          icon: Icon(Icons.bookmarks_outlined),
-                          label: 'Saved',
-                        ),
-                        NavigationDestination(
-                          icon: Icon(Icons.tune),
-                          label: 'Settings',
-                        ),
-                      ],
-                    ),
             );
           },
         ),
@@ -1892,6 +1987,10 @@ class _SelahAppState extends State<SelahApp> {
   }
 
   Widget readerToolbar(BuildContext context) => ReaderToolbar(
+      webActions: WebAppActions(
+          controller: webController,
+          onNotes: toggleNotes,
+          notesOpen: notePanelOpen),
       chapter: chapterLabel(chapterReference),
       abbreviation: bible!.abbreviation,
       translation: bible!.title,
@@ -2320,7 +2419,8 @@ class _SelahAppState extends State<SelahApp> {
               if (!notes.containsKey(verse))
                 ListTile(
                   leading: const Icon(Icons.edit_note),
-                  title: const Text('Write a reflection'),
+                  title:
+                      Text(webController.isWeb ? 'Note' : 'Write a reflection'),
                   onTap: () {
                     Navigator.pop(sheetContext);
                     annotate(verse);
