@@ -8,6 +8,7 @@ import '../../data/bible.dart';
 import '../../data/growth_entry.dart';
 import '../growth/growth_share.dart';
 import 'verse_media.dart';
+import 'verse_playback.dart';
 
 Future<void> previewDailyVerseShare(
     BuildContext context, Bible bible, String reference,
@@ -52,14 +53,21 @@ class DailyVerseShareSheet extends StatefulWidget {
   final VerseMediaContent content;
   final String dateLabel;
   final VerseAudio? audio;
+  final VersePlayback? playback;
   const DailyVerseShareSheet(
-      {super.key, required this.content, required this.dateLabel, this.audio});
+      {super.key,
+      required this.content,
+      required this.dateLabel,
+      this.audio,
+      this.playback});
   @override
   State<DailyVerseShareSheet> createState() => _DailyVerseShareSheetState();
 }
 
-class _DailyVerseShareSheetState extends State<DailyVerseShareSheet> {
+class _DailyVerseShareSheetState extends State<DailyVerseShareSheet>
+    with WidgetsBindingObserver {
   late final audio = widget.audio ?? VerseAudio();
+  late final playback = widget.playback ?? createVersePlayback();
   late final image =
       renderVerseImage(widget.content, dateLabel: widget.dateLabel);
   String tab = 'image';
@@ -67,7 +75,26 @@ class _DailyVerseShareSheetState extends State<DailyVerseShareSheet> {
   String? error;
   Uint8List? wave;
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    playback.addListener(playbackChanged);
+  }
+
+  void playbackChanged() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) playback.stop();
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    playback.removeListener(playbackChanged);
+    playback.dispose();
     unawaited(audio.cancel().catchError((Object _) {}));
     super.dispose();
   }
@@ -182,7 +209,10 @@ class _DailyVerseShareSheetState extends State<DailyVerseShareSheet> {
                           },
                           onSelectionChanged: busy
                               ? null
-                              : (value) => setState(() => tab = value.first))),
+                              : (value) {
+                                  if (value.first == 'image') playback.stop();
+                                  setState(() => tab = value.first);
+                                })),
                   const SizedBox(height: 12),
                   Expanded(
                       child: SingleChildScrollView(
@@ -295,9 +325,59 @@ class _DailyVerseShareSheetState extends State<DailyVerseShareSheet> {
                                             height: 1.5)),
                                     const SizedBox(height: 16),
                                     const Text(
-                                        'Generated narration · WAV audio\nOnly this passage is spoken; no chapter recording is downloaded.',
+                                        'Generated narration\nOnly this passage is spoken; no chapter recording is downloaded.',
                                         textAlign: TextAlign.center),
                                     const SizedBox(height: 12),
+                                    if (playback.supported) ...[
+                                      Wrap(
+                                          spacing: 8,
+                                          runSpacing: 8,
+                                          alignment: WrapAlignment.center,
+                                          children: [
+                                            FilledButton.icon(
+                                                onPressed: () {
+                                                  if (playback.playing) {
+                                                    playback.pause();
+                                                  } else if (playback.paused) {
+                                                    playback.resume();
+                                                  } else {
+                                                    playback.play(
+                                                        widget.content.text,
+                                                        widget.content
+                                                            .speechLanguage);
+                                                  }
+                                                },
+                                                icon: Icon(playback.playing
+                                                    ? Icons.pause_rounded
+                                                    : Icons.play_arrow_rounded),
+                                                label: Text(playback.playing
+                                                    ? 'Pause'
+                                                    : playback.paused
+                                                        ? 'Resume'
+                                                        : 'Play verse')),
+                                            if (playback.playing ||
+                                                playback.paused)
+                                              OutlinedButton.icon(
+                                                  onPressed: playback.stop,
+                                                  icon: const Icon(
+                                                      Icons.stop_rounded),
+                                                  label: const Text('Stop')),
+                                          ]),
+                                      const SizedBox(height: 8),
+                                      const Text(
+                                          'Browser voice · Availability and pronunciation depend on your installed voices.',
+                                          textAlign: TextAlign.center),
+                                      if (widget.content.usesFilipinoForCebuano)
+                                        const Text(
+                                            'A Filipino voice is used for Cebuano words; pronunciation may differ.',
+                                            textAlign: TextAlign.center),
+                                      if (playback.error != null)
+                                        Text(playback.error!,
+                                            style:
+                                                TextStyle(color: colors.error),
+                                            textAlign: TextAlign.center),
+                                      const SizedBox(height: 16),
+                                    ],
                                     if (!audio.supported)
                                       const Text(
                                           'Audio file creation is available in SELAH for Android. This browser cannot export device speech as an audio file.',

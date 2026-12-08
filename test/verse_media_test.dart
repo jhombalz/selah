@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:selah/data/bible.dart';
 import 'package:selah/features/share/verse_media.dart';
 import 'package:selah/features/share/daily_verse_share.dart';
+import 'package:selah/features/share/verse_playback.dart';
 
 Uint8List waveFixture() {
   final data = ByteData(48), bytes = data.buffer.asUint8List();
@@ -45,6 +46,48 @@ class UnavailableVerseAudio extends VerseAudio {
   bool get supported => false;
 }
 
+class TestVersePlayback extends VersePlayback {
+  String? spoken, language;
+  bool closed = false;
+  @override
+  bool get supported => true;
+  @override
+  void play(String text, String language) {
+    spoken = text;
+    this.language = language;
+    playing = true;
+    paused = false;
+    notifyListeners();
+  }
+
+  @override
+  void pause() {
+    playing = false;
+    paused = true;
+    notifyListeners();
+  }
+
+  @override
+  void resume() {
+    playing = true;
+    paused = false;
+    notifyListeners();
+  }
+
+  @override
+  void stop() {
+    playing = false;
+    paused = false;
+    notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    closed = true;
+    super.dispose();
+  }
+}
+
 const content = VerseMediaContent(
     text: 'Peace I leave with you; my peace I give you.',
     reference: 'John 14:27',
@@ -60,6 +103,49 @@ void main() {
   // future cannot outlive the clock that created it.
   setUpAll(() async {
     await renderVerseImage(content);
+  });
+  testWidgets(
+      'Browser verse controls play only the verse and stop on tab changes and backgrounding',
+      (tester) async {
+    final playback = TestVersePlayback();
+    await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+            body: DailyVerseShareSheet(
+                content: content,
+                dateLabel: 'Tue, Dec 8',
+                audio: UnavailableVerseAudio(),
+                playback: playback))));
+    await tester.tap(find.text('Audio'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Play verse'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Play verse'));
+    await tester.pumpAndSettle();
+    expect(playback.spoken, content.text);
+    expect(playback.language, 'en-US');
+    await tester.tap(find.text('Pause'));
+    await tester.pumpAndSettle();
+    expect(playback.paused, isTrue);
+    expect(find.text('Resume'), findsOneWidget);
+    await tester.tap(find.text('Resume'));
+    await tester.pumpAndSettle();
+    expect(playback.playing, isTrue);
+    await tester.tap(find.text('Stop'));
+    await tester.pumpAndSettle();
+    expect(playback.playing, isFalse);
+    await tester.tap(find.text('Play verse'));
+    await tester.pumpAndSettle();
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    expect(playback.playing, isFalse);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Play verse'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Image'));
+    await tester.pump();
+    expect(playback.playing, isFalse);
+    await tester.pumpWidget(const SizedBox.shrink());
+    expect(playback.closed, isTrue);
   });
   testWidgets('Browser audio limitation stays readable on a small screen',
       (tester) async {
