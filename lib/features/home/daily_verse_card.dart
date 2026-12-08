@@ -2,8 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../data/bible.dart';
 import '../../data/daily_verse.dart';
-import '../../data/growth_entry.dart';
-import '../growth/growth_share.dart';
+import '../share/daily_verse_share.dart';
 import '../reader/scripture_preview.dart';
 
 class DailyVerseCard extends StatefulWidget {
@@ -136,15 +135,9 @@ class _DailyVerseCardState extends State<DailyVerseCard>
                     icon: const Icon(Icons.menu_book_outlined),
                     label: const Text('Read in context')),
                 TextButton.icon(
-                    onPressed: () => previewGrowthShare(
-                        context,
-                        displayed,
-                        GrowthEntry.create(
-                            kind: 'session',
-                            title: 'Verse of the Day',
-                            translation: displayed.id,
-                            reference: actualReference),
-                        resolve: widget.resolve),
+                    onPressed: () => previewDailyVerseShare(
+                        context, displayed, actualReference,
+                        date: today, resolve: widget.resolve),
                     icon: const Icon(Icons.ios_share_rounded),
                     label: const Text('Share')),
               ]),

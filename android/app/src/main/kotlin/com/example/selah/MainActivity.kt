@@ -27,6 +27,7 @@ class MainActivity : AudioServiceActivity() {
     private var reminderMinute = 0
     private var reminderSlot = "morning"
     private var voiceResult: MethodChannel.Result? = null
+    private var verseAudioExporter: VerseAudioExporter? = null
     private var assessmentPermissionResult: MethodChannel.Result? = null
     private val heartbeat = object : Runnable {
         override fun run() {
@@ -61,6 +62,8 @@ class MainActivity : AudioServiceActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        verseAudioExporter?.close()
+        verseAudioExporter = VerseAudioExporter(this, flutterEngine.dartExecutor.binaryMessenger)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "selah/assessment")
             .setMethodCallHandler { call, result ->
                 try {
@@ -227,6 +230,7 @@ class MainActivity : AudioServiceActivity() {
             data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull() else null)
     }
     override fun onDestroy() {
+        verseAudioExporter?.close(); verseAudioExporter = null
         assessmentPermissionResult?.success(false)
         assessmentPermissionResult = null
         voiceResult?.error("CLOSED", "Voice input closed. Your existing reflection is unchanged.", null)

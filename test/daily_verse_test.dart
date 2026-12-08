@@ -42,8 +42,14 @@ void main() {
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Share'));
     await tester.tap(find.text('Share'));
+    await tester.pump();
+    await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 150)));
     await tester.pumpAndSettle();
     expect(find.text('Share a little light'), findsOneWidget);
+    expect(find.text('Image'), findsOneWidget);
+    await tester.tap(find.text('Share text'));
+    await tester.pumpAndSettle();
     expect(find.textContaining(selected.verse('GEN.1.1').text), findsWidgets);
     expect(find.textContaining('TEST'), findsWidgets);
     expect(find.textContaining('Selected source attribution'), findsWidgets);
