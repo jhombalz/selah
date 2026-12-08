@@ -1,3 +1,4 @@
+import 'note_editor_widgets.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../data/bible.dart';
@@ -116,120 +117,215 @@ class ReaderNotesPanelState extends State<ReaderNotesPanel> {
                     .contains(query.toLowerCase())))
         .toList()
       ..sort((a, b) => a.key.compareTo(b.key));
-    return SafeArea(
-        child:
-            Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Padding(
-          padding: const EdgeInsets.fromLTRB(20, 12, 8, 8),
-          child: Row(children: [
-            const Icon(Icons.note_alt_outlined),
-            const SizedBox(width: 10),
-            const Expanded(
-                child: Text('Note',
-                    style:
-                        TextStyle(fontSize: 20, fontWeight: FontWeight.w600))),
-            IconButton(
-                tooltip: 'Close notes',
-                onPressed: leaving
-                    ? null
-                    : () async {
-                        setState(() => leaving = true);
-                        if (await flush()) {
-                          if (mounted) widget.onClose();
-                        } else if (mounted) {
-                          setState(() => leaving = false);
-                        }
-                      },
-                icon: const Icon(Icons.close))
-          ])),
-      const Divider(height: 1),
-      Expanded(
-          child: reference == null
-              ? Column(children: [
-                  Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: TextField(
-                          decoration: const InputDecoration(
-                              hintText: 'Search all my notes',
-                              prefixIcon: Icon(Icons.search),
-                              border: OutlineInputBorder()),
-                          onChanged: (value) => setState(() => query = value))),
-                  Wrap(spacing: 8, children: [
-                    ChoiceChip(
-                        label: Text('All notes (${widget.notes.length})'),
-                        selected: !chapterOnly,
-                        onSelected: (_) => setState(() => chapterOnly = false)),
-                    ChoiceChip(
-                        label: const Text('This chapter'),
-                        selected: chapterOnly,
-                        onSelected: (_) => setState(() => chapterOnly = true))
-                  ]),
-                  Expanded(
-                      child: entries.isEmpty
-                          ? const Center(
-                              child: Padding(
-                                  padding: EdgeInsets.all(24),
-                                  child: Text(
-                                      'No notes here yet. Tap a verse and choose Note to write your thoughts.')))
-                          : ListView.builder(
-                              itemCount: entries.length,
-                              itemBuilder: (context, index) {
-                                final e = entries[index];
-                                return ListTile(
-                                    leading: const Icon(
-                                        Icons.sticky_note_2_outlined),
-                                    title: Text(label(e.key)),
-                                    subtitle: Text(e.value,
-                                        maxLines: 3,
-                                        overflow: TextOverflow.ellipsis),
-                                    onTap: () => select(e.key));
-                              })),
-                ])
-              : SingleChildScrollView(
-                  padding: const EdgeInsets.all(20),
-                  child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Align(
-                            alignment: Alignment.centerLeft,
-                            child: TextButton.icon(
-                                onPressed: leaving ? null : () => select(null),
-                                icon: const Icon(Icons.arrow_back),
-                                label: const Text('All notes'))),
-                        Text(label(reference!),
-                            style: Theme.of(context).textTheme.titleLarge),
-                        const SizedBox(height: 12),
-                        Text(widget.bible.verse(reference!).text,
-                            style: const TextStyle(
-                                fontFamily: 'SourceSerif4', fontSize: 18)),
-                        const SizedBox(height: 20),
-                        TextField(
-                            controller: editor,
-                            readOnly: leaving,
-                            minLines: 8,
-                            maxLines: null,
-                            decoration: const InputDecoration(
-                                labelText: 'Your personal note',
-                                hintText:
-                                    'What stands out to you in this passage?',
-                                alignLabelWithHint: true,
-                                border: OutlineInputBorder()),
-                            onChanged: (_) {
-                              setState(() => status = 'Unsaved changes');
-                              debounce?.cancel();
-                              debounce = Timer(
-                                  const Duration(milliseconds: 600), flush);
-                            }),
-                        const SizedBox(height: 8),
-                        Text(status.isEmpty
-                            ? 'Notes are saved on this device.'
-                            : status),
-                        const SizedBox(height: 12),
-                        FilledButton.icon(
-                            onPressed: leaving ? null : flush,
-                            icon: const Icon(Icons.check),
-                            label: const Text('Save note')),
-                      ]))),
-    ]));
+    final colors = Theme.of(context).colorScheme;
+    return DecoratedBox(
+        decoration: BoxDecoration(
+            color: colors.surface,
+            border: Border(
+                left: BorderSide(
+                    color: colors.outlineVariant.withValues(alpha: .6)))),
+        child: SafeArea(
+            child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+              Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 18, 12, 16),
+                  child: Row(children: [
+                    Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                            color: colors.primaryContainer,
+                            borderRadius: BorderRadius.circular(14)),
+                        child: Icon(Icons.edit_note_rounded,
+                            color: colors.onPrimaryContainer, size: 23)),
+                    const SizedBox(width: 12),
+                    Expanded(
+                        child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                          const Text('Note',
+                              style: TextStyle(
+                                  fontSize: 20, fontWeight: FontWeight.w600)),
+                          const SizedBox(height: 2),
+                          Text('A little space to reflect',
+                              style: TextStyle(
+                                  fontSize: 11, color: colors.onSurfaceVariant))
+                        ])),
+                    IconButton(
+                        tooltip: 'Close notes',
+                        onPressed: leaving
+                            ? null
+                            : () async {
+                                setState(() => leaving = true);
+                                if (await flush()) {
+                                  if (mounted) widget.onClose();
+                                } else if (mounted) {
+                                  setState(() => leaving = false);
+                                }
+                              },
+                        icon: const Icon(Icons.close_rounded, size: 20)),
+                  ])),
+              Divider(
+                  height: 1,
+                  color: colors.outlineVariant.withValues(alpha: .6)),
+              Expanded(
+                  child: reference == null
+                      ? Column(children: [
+                          Padding(
+                              padding:
+                                  const EdgeInsets.fromLTRB(20, 20, 20, 12),
+                              child: TextField(
+                                  decoration: InputDecoration(
+                                      hintText: 'Search all my notes',
+                                      prefixIcon: const Icon(
+                                          Icons.search_rounded,
+                                          size: 20),
+                                      filled: true,
+                                      fillColor: colors.surfaceContainerLow,
+                                      border: OutlineInputBorder(
+                                          borderRadius:
+                                              BorderRadius.circular(16),
+                                          borderSide: BorderSide.none),
+                                      enabledBorder: OutlineInputBorder(
+                                          borderRadius:
+                                              BorderRadius.circular(16),
+                                          borderSide: BorderSide.none),
+                                      focusedBorder: OutlineInputBorder(
+                                          borderRadius:
+                                              BorderRadius.circular(16),
+                                          borderSide: BorderSide(
+                                              color: colors.primary))),
+                                  onChanged: (value) =>
+                                      setState(() => query = value))),
+                          Padding(
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 20),
+                              child: Wrap(spacing: 8, runSpacing: 8, children: [
+                                ChoiceChip(
+                                    label: Text(
+                                        'All notes (${widget.notes.length})'),
+                                    selected: !chapterOnly,
+                                    onSelected: (_) =>
+                                        setState(() => chapterOnly = false)),
+                                ChoiceChip(
+                                    label: const Text('This chapter'),
+                                    selected: chapterOnly,
+                                    onSelected: (_) =>
+                                        setState(() => chapterOnly = true)),
+                              ])),
+                          const SizedBox(height: 12),
+                          Expanded(
+                              child: entries.isEmpty
+                                  ? Center(
+                                      child: Padding(
+                                          padding: const EdgeInsets.all(28),
+                                          child: Column(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                Icon(Icons.note_add_outlined,
+                                                    size: 36,
+                                                    color: colors.primary),
+                                                const SizedBox(height: 14),
+                                                const Text(
+                                                    'Room for a new thought',
+                                                    style: TextStyle(
+                                                        fontWeight:
+                                                            FontWeight.w600)),
+                                                const SizedBox(height: 8),
+                                                Text(
+                                                    'No notes here yet. Tap a verse and choose Note to write your thoughts.',
+                                                    textAlign: TextAlign.center,
+                                                    style: TextStyle(
+                                                        color: colors
+                                                            .onSurfaceVariant,
+                                                        height: 1.6))
+                                              ])))
+                                  : ListView.separated(
+                                      padding: const EdgeInsets.fromLTRB(
+                                          16, 0, 16, 20),
+                                      itemCount: entries.length,
+                                      separatorBuilder: (_, index) =>
+                                          const SizedBox(height: 8),
+                                      itemBuilder: (context, index) {
+                                        final e = entries[index];
+                                        return Material(
+                                            color: colors.surfaceContainerLow,
+                                            borderRadius:
+                                                BorderRadius.circular(18),
+                                            child: ListTile(
+                                                shape: RoundedRectangleBorder(
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                            18)),
+                                                contentPadding:
+                                                    const EdgeInsets.symmetric(
+                                                        horizontal: 16,
+                                                        vertical: 8),
+                                                title: Text(label(e.key),
+                                                    style: const TextStyle(
+                                                        fontWeight:
+                                                            FontWeight.w600,
+                                                        fontSize: 14)),
+                                                subtitle: Padding(
+                                                    padding:
+                                                        const EdgeInsets.only(
+                                                            top: 6),
+                                                    child: Text(e.value,
+                                                        maxLines: 3,
+                                                        overflow: TextOverflow.ellipsis,
+                                                        style: TextStyle(height: 1.5, fontSize: 13, color: colors.onSurfaceVariant))),
+                                                trailing: Icon(Icons.chevron_right_rounded, size: 18, color: colors.onSurfaceVariant),
+                                                onTap: () => select(e.key)));
+                                      })),
+                        ])
+                      : SingleChildScrollView(
+                          padding: EdgeInsets.fromLTRB(20, 12, 20,
+                              24 + MediaQuery.viewInsetsOf(context).bottom),
+                          child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Align(
+                                    alignment: Alignment.centerLeft,
+                                    child: TextButton.icon(
+                                        onPressed:
+                                            leaving ? null : () => select(null),
+                                        icon: const Icon(
+                                            Icons.arrow_back_rounded,
+                                            size: 17),
+                                        label: const Text('All notes'),
+                                        style: TextButton.styleFrom(
+                                            padding: EdgeInsets.zero))),
+                                const SizedBox(height: 8),
+                                NoteScripturePreview(
+                                    reference: label(reference!),
+                                    translation: widget.bible.abbreviation,
+                                    text: widget.bible.verse(reference!).text),
+                                const SizedBox(height: 24),
+                                PersonalNoteInput(
+                                    controller: editor,
+                                    readOnly: leaving,
+                                    onChanged: (_) {
+                                      setState(
+                                          () => status = 'Unsaved changes');
+                                      debounce?.cancel();
+                                      debounce = Timer(
+                                          const Duration(milliseconds: 600),
+                                          flush);
+                                    }),
+                                const SizedBox(height: 20),
+                                NoteSaveStatus(status: status),
+                                const SizedBox(height: 16),
+                                FilledButton.icon(
+                                    style: FilledButton.styleFrom(
+                                        minimumSize: const Size.fromHeight(48),
+                                        shape: RoundedRectangleBorder(
+                                            borderRadius:
+                                                BorderRadius.circular(16))),
+                                    onPressed: leaving ? null : flush,
+                                    icon: const Icon(Icons.check_rounded,
+                                        size: 18),
+                                    label: const Text('Save note')),
+                              ]))),
+            ])));
   }
 }

@@ -67,4 +67,34 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('All notes (1)'), findsOneWidget);
   });
+  testWidgets(
+      'Modern note editor fits a narrow screen and keeps writing visible above keyboard',
+      (tester) async {
+    tester.view.physicalSize = const Size(320, 740);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(MaterialApp(
+        home: MediaQuery(
+            data: const MediaQueryData(
+                size: Size(320, 740),
+                textScaler: TextScaler.linear(1.3),
+                viewInsets: EdgeInsets.only(bottom: 240)),
+            child: Scaffold(
+                body: ReaderNotesPanel(
+                    bible: bible,
+                    notes: const {},
+                    noteTranslations: const {},
+                    currentChapter: 'GEN.1',
+                    initialReference: 'GEN.1.1',
+                    onSave: (ref, text, source) async => true,
+                    onClose: () {})))));
+    await tester.enterText(find.byType(TextField), 'Thank You for today');
+    await tester.pump(const Duration(milliseconds: 650));
+    await tester.pump();
+    expect(find.text('4 words'), findsOneWidget);
+    expect(find.text('Saved on this device'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
 }

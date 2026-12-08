@@ -260,7 +260,8 @@ void main() {
     await tester.tap(find.text('Write a reflection'));
     await tester.pumpAndSettle();
     expect(find.text('Write a note'), findsOneWidget);
-    expect(find.text('Genesis 1:1 · OCCB'), findsOneWidget);
+    expect(find.text('Genesis 1:1'), findsOneWidget);
+    expect(find.text('OCCB'), findsWidgets);
     await tester.enterText(find.byType(TextField), 'A moment of gratitude.');
     tester.view.viewInsets = const FakeViewPadding(bottom: 300);
     await tester.pumpAndSettle();

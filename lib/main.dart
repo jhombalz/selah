@@ -1,3 +1,4 @@
+import 'features/reader/note_editor_widgets.dart';
 import 'features/plans/reading_plans_card.dart';
 import 'features/web/web_app_controller.dart';
 import 'features/web/web_app_actions.dart';
@@ -1001,11 +1002,20 @@ class _SelahAppState extends State<SelahApp> {
         insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
         title: Row(children: [
+          Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.primaryContainer,
+                  borderRadius: BorderRadius.circular(14)),
+              child: Icon(Icons.edit_note_rounded,
+                  size: 22,
+                  color: Theme.of(context).colorScheme.onPrimaryContainer)),
+          const SizedBox(width: 12),
           Expanded(
               child: Text(
                   notes.containsKey(verse) ? 'Edit your note' : 'Write a note',
                   style: const TextStyle(
-                      fontFamily: 'SourceSerif4', fontSize: 28))),
+                      fontSize: 22, fontWeight: FontWeight.w600))),
           IconButton(
               tooltip: 'Close note',
               onPressed: () => Navigator.pop(context),
@@ -1017,60 +1027,15 @@ class _SelahAppState extends State<SelahApp> {
                 child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                  Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(18),
-                      decoration: BoxDecoration(
-                          color:
-                              Theme.of(context).colorScheme.surfaceContainerLow,
-                          borderRadius: BorderRadius.circular(18)),
-                      child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                                '${bible!.reference(verse)} · ${bible!.abbreviation}',
-                                style: TextStyle(
-                                    fontWeight: FontWeight.w600,
-                                    color:
-                                        Theme.of(context).colorScheme.primary)),
-                            const SizedBox(height: 10),
-                            Text(bible!.verse(verse).text,
-                                maxLines: 4,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                    fontFamily: 'SourceSerif4',
-                                    fontSize: 17,
-                                    height: 1.5)),
-                          ])),
-                  const SizedBox(height: 22),
-                  const Text('Your reflection',
-                      style: TextStyle(fontWeight: FontWeight.w600)),
-                  const SizedBox(height: 10),
-                  TextField(
-                    controller: controller,
-                    minLines: 4,
-                    maxLines: 8,
-                    textCapitalization: TextCapitalization.sentences,
-                    decoration: InputDecoration(
-                        hintText: 'What speaks to you in this passage?',
-                        filled: true,
-                        fillColor:
-                            Theme.of(context).colorScheme.surfaceContainerLow,
-                        contentPadding: const EdgeInsets.all(18),
-                        border: OutlineInputBorder(
-                            borderSide: BorderSide.none,
-                            borderRadius: BorderRadius.circular(18)),
-                        enabledBorder: OutlineInputBorder(
-                            borderSide: BorderSide.none,
-                            borderRadius: BorderRadius.circular(18)),
-                        focusedBorder: OutlineInputBorder(
-                            borderSide: BorderSide(
-                                color: Theme.of(context).colorScheme.primary),
-                            borderRadius: BorderRadius.circular(18))),
-                  ),
+                  NoteScripturePreview(
+                      reference: bible!.reference(verse),
+                      translation: bible!.abbreviation,
+                      text: bible!.verse(verse).text),
+                  const SizedBox(height: 24),
+                  PersonalNoteInput(
+                      controller: controller, minLines: 5, maxLines: 8),
                   const SizedBox(height: 12),
-                  Text(
-                      'Only on this device. Included in your user-data backups.',
+                  Text('Included in your user-data backups.',
                       style: TextStyle(
                           fontSize: 12,
                           color:
@@ -1083,6 +1048,10 @@ class _SelahAppState extends State<SelahApp> {
             child: const Text('Cancel'),
           ),
           FilledButton.icon(
+            style: FilledButton.styleFrom(
+                minimumSize: const Size(120, 48),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16))),
             onPressed: () async {
               final text = controller.text.trim();
               await save(
