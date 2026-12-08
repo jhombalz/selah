@@ -1,3 +1,4 @@
+import '../plans/reading_plans_card.dart';
 import '../common/selah_dialog.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
@@ -391,6 +392,14 @@ class _GrowthPageState extends State<GrowthPage> {
                             'Look back at your week with God and choose a next step.'),
                         trailing: const Icon(Icons.chevron_right),
                         onTap: () => openWeekly())),
+                ReadingPlansCard(
+                    database: widget.database,
+                    bible: widget.bible,
+                    onRead: (reference) => widget.onRead(GrowthEntry.create(
+                        kind: 'weekly',
+                        title: 'Reading plan',
+                        reference: reference,
+                        translation: widget.bible.id))),
                 if (!loading && error == null) dailyJourney(),
                 const SizedBox(height: 28),
                 Card(

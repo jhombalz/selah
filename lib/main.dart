@@ -1,3 +1,4 @@
+import 'features/plans/reading_plans_card.dart';
 import 'features/web/web_app_controller.dart';
 import 'features/web/web_app_actions.dart';
 import 'features/reader/reader_notes_panel.dart';
@@ -81,7 +82,11 @@ class _SelahAppState extends State<SelahApp> {
   bool notePanelOpen = false;
   String? noteReference;
   void webChanged() {
-    if (mounted) setState(() {});
+    if (mounted) {
+      setState(() {
+        if (page == 1) readerControlsVisible = !webController.fullscreen;
+      });
+    }
   }
 
   Future<void> toggleNotes() async {
@@ -1533,6 +1538,15 @@ class _SelahAppState extends State<SelahApp> {
                   onTap: () => openVideos(),
                 )),
                 const SizedBox(height: 24),
+                ReadingPlansCard(
+                    database: database,
+                    bible: selectedBible,
+                    onRead: (reference) => readGrowthPassage(GrowthEntry.create(
+                        kind: 'weekly',
+                        title: 'Reading plan',
+                        reference: reference,
+                        translation: selectedBible.id))),
+                const SizedBox(height: 20),
                 Card(
                     margin: EdgeInsets.zero,
                     child: Padding(
@@ -2001,7 +2015,6 @@ class _SelahAppState extends State<SelahApp> {
       onBooks: () => pickPassage(context),
       onTranslation: () => manageTranslations(context),
       onTextSize: () => adjustText(context),
-      onLayout: () => adjustText(context),
       hasAudio: ChapterAudioController.available(bible!.id),
       playing: chapterAudio.playing,
       loading: chapterAudio.loading,
@@ -2167,38 +2180,122 @@ class _SelahAppState extends State<SelahApp> {
       if (!wide)
         SizedBox(width: double.infinity, child: readerDock(context, book)),
     ]);
-    if (!wide) return content;
+    if (!wide) {
+      return Stack(children: [
+        Positioned.fill(child: content),
+        if (webController.fullscreen && !readerControlsVisible)
+          Positioned(
+              top: 12,
+              right: 16,
+              child: Material(
+                  color: Theme.of(context).colorScheme.surfaceContainerHigh,
+                  shape: const CircleBorder(),
+                  child: IconButton(
+                      tooltip: 'Exit fullscreen reading',
+                      onPressed: () async {
+                        try {
+                          await webController.toggleFullscreen();
+                        } catch (_) {
+                          if (mounted) {
+                            messengerKey.currentState?.showSnackBar(
+                                const SnackBar(
+                                    content:
+                                        Text('Press Esc to exit fullscreen.')));
+                          }
+                        }
+                      },
+                      icon: const Icon(Icons.fullscreen_exit)))),
+      ]);
+    }
     return Stack(children: [
       Positioned.fill(child: content),
-      Positioned(
-          left: 16,
-          bottom: 16,
-          child: Material(
-              color: Theme.of(context).colorScheme.surfaceContainerHigh,
-              borderRadius: BorderRadius.circular(18),
-              child: chapterArrow(context,
-                  previous: true, enabled: bookIndex > 0 || chapterIndex > 0))),
-      Positioned(
-          right: 16,
-          bottom: 16,
-          child: Material(
-              color: Theme.of(context).colorScheme.surfaceContainerHigh,
-              borderRadius: BorderRadius.circular(18),
-              child: chapterArrow(context,
-                  previous: false,
-                  enabled: bookIndex < bible!.books.length - 1 ||
-                      chapterIndex < book.chapters.length - 1))),
-      if (!readerControlsVisible && ChapterAudioController.available(bible!.id))
+      if (webController.fullscreen && !readerControlsVisible)
         Positioned(
-            bottom: 12,
+            top: 12,
+            right: 16,
+            child: Material(
+                color: Theme.of(context).colorScheme.surfaceContainerHigh,
+                shape: const CircleBorder(),
+                child: IconButton(
+                    tooltip: 'Exit fullscreen reading',
+                    onPressed: () async {
+                      try {
+                        await webController.toggleFullscreen();
+                      } catch (_) {
+                        if (mounted) {
+                          messengerKey.currentState?.showSnackBar(
+                              const SnackBar(
+                                  content:
+                                      Text('Press Esc to exit fullscreen.')));
+                        }
+                      }
+                    },
+                    icon: const Icon(Icons.fullscreen_exit)))),
+      if (webController.isWeb)
+        Positioned(
+            bottom: 16,
             left: 0,
             right: 0,
             child: Center(
-                child: AudioPlayButton(
-                    playing: chapterAudio.playing,
-                    loading: chapterAudio.loading,
-                    label: audioLabel,
-                    onPressed: toggleReaderAudio))),
+                child: Material(
+                    key: const ValueKey('web-reading-controls'),
+                    color: Theme.of(context).colorScheme.surfaceContainerHigh,
+                    elevation: 3,
+                    borderRadius: BorderRadius.circular(36),
+                    child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 4),
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [
+                          chapterArrow(context,
+                              previous: true,
+                              enabled: bookIndex > 0 || chapterIndex > 0),
+                          if (ChapterAudioController.available(bible!.id)) ...[
+                            const SizedBox(width: 12),
+                            AudioPlayButton(
+                                playing: chapterAudio.playing,
+                                loading: chapterAudio.loading,
+                                label: audioLabel,
+                                onPressed: toggleReaderAudio),
+                            const SizedBox(width: 12),
+                          ],
+                          chapterArrow(context,
+                              previous: false,
+                              enabled: bookIndex < bible!.books.length - 1 ||
+                                  chapterIndex < book.chapters.length - 1),
+                        ])))))
+      else ...[
+        Positioned(
+            left: 16,
+            bottom: 16,
+            child: Material(
+                color: Theme.of(context).colorScheme.surfaceContainerHigh,
+                borderRadius: BorderRadius.circular(18),
+                child: chapterArrow(context,
+                    previous: true,
+                    enabled: bookIndex > 0 || chapterIndex > 0))),
+        Positioned(
+            right: 16,
+            bottom: 16,
+            child: Material(
+                color: Theme.of(context).colorScheme.surfaceContainerHigh,
+                borderRadius: BorderRadius.circular(18),
+                child: chapterArrow(context,
+                    previous: false,
+                    enabled: bookIndex < bible!.books.length - 1 ||
+                        chapterIndex < book.chapters.length - 1))),
+        if (!readerControlsVisible &&
+            ChapterAudioController.available(bible!.id))
+          Positioned(
+              bottom: 12,
+              left: 0,
+              right: 0,
+              child: Center(
+                  child: AudioPlayButton(
+                      playing: chapterAudio.playing,
+                      loading: chapterAudio.loading,
+                      label: audioLabel,
+                      onPressed: toggleReaderAudio))),
+      ],
     ]);
   }
 

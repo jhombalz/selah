@@ -43,9 +43,8 @@ void main() {
     await tester.ensureVisible(find.text('Share'));
     await tester.tap(find.text('Share'));
     await tester.pump();
-    await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 150)));
-    await tester.pumpAndSettle();
+    // This test checks text sharing; do not wait on image rasterization.
+    await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Share a little light'), findsOneWidget);
     expect(find.text('Image'), findsOneWidget);
     await tester.tap(find.text('Share text'));

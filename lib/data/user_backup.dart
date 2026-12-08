@@ -1,3 +1,4 @@
+import '../features/plans/plan_progress.dart';
 import 'dart:convert';
 import 'memory_progress.dart';
 import 'dart:typed_data';
@@ -144,6 +145,10 @@ class UserBackup {
         case 'readerTranslation':
           _translation(value);
         default:
+          if (entry.key.startsWith('plan:')) {
+            PlanProgress.decode(entry.key, value);
+            break;
+          }
           if (entry.key.startsWith('savedVideo:')) {
             if (!RegExp(r'^savedVideo:[A-Za-z0-9_-]{11}$')
                     .hasMatch(entry.key) ||

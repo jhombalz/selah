@@ -26,29 +26,34 @@ class WebAppActions extends StatelessWidget {
     }
   }
 
+  Widget fullscreenButton(BuildContext context) => IconButton(
+      key: const ValueKey('fullscreen-reading'),
+      tooltip: controller.fullscreen
+          ? 'Exit fullscreen reading'
+          : 'Fullscreen reading',
+      onPressed: () => fullscreen(context),
+      icon: Icon(
+          controller.fullscreen ? Icons.fullscreen_exit : Icons.fullscreen));
   @override
   Widget build(BuildContext context) {
     if (!controller.isWeb) return const SizedBox.shrink();
     if (MediaQuery.sizeOf(context).width < 700) {
-      return PopupMenuButton<String>(
-          tooltip: 'Reader tools',
-          onSelected: (value) {
-            if (value == 'note') onNotes?.call();
-            if (value == 'fullscreen') fullscreen(context);
-            if (value == 'app') showGetApp(context);
-          },
-          itemBuilder: (_) => [
-                if (onNotes != null)
-                  const PopupMenuItem(
-                      value: 'note', child: Text('Note · all my notes')),
-                if (controller.supportsFullscreen)
-                  PopupMenuItem(
-                      value: 'fullscreen',
-                      child: Text(controller.fullscreen
-                          ? 'Exit fullscreen'
-                          : 'Fullscreen')),
-                const PopupMenuItem(value: 'app', child: Text('Get the app')),
-              ]);
+      return Row(mainAxisSize: MainAxisSize.min, children: [
+        if (controller.supportsFullscreen) fullscreenButton(context),
+        PopupMenuButton<String>(
+            tooltip: 'Reader tools',
+            onSelected: (value) {
+              if (value == 'note') onNotes?.call();
+              if (value == 'fullscreen') fullscreen(context);
+              if (value == 'app') showGetApp(context);
+            },
+            itemBuilder: (_) => [
+                  if (onNotes != null)
+                    const PopupMenuItem(
+                        value: 'note', child: Text('Note · all my notes')),
+                  const PopupMenuItem(value: 'app', child: Text('Get the app')),
+                ]),
+      ]);
     }
     return Row(mainAxisSize: MainAxisSize.min, children: [
       if (onNotes != null)
@@ -58,13 +63,7 @@ class WebAppActions extends StatelessWidget {
             onPressed: onNotes,
             icon: const Icon(Icons.note_alt_outlined),
             selectedIcon: const Icon(Icons.note_alt)),
-      if (controller.supportsFullscreen)
-        IconButton(
-            tooltip: controller.fullscreen ? 'Exit fullscreen' : 'Fullscreen',
-            onPressed: () => fullscreen(context),
-            icon: Icon(controller.fullscreen
-                ? Icons.fullscreen_exit
-                : Icons.fullscreen)),
+      if (controller.supportsFullscreen) fullscreenButton(context),
       TextButton.icon(
           onPressed: () => showGetApp(context),
           icon: const Icon(Icons.android_rounded, size: 18),

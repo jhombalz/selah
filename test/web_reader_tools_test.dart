@@ -7,6 +7,15 @@ import 'package:selah/data/user_database.dart';
 import 'package:selah/features/web/web_app_controller.dart';
 
 class BrowserFake extends WebAppController {
+  bool active = false;
+  @override
+  bool get fullscreen => active;
+  @override
+  Future<void> toggleFullscreen() async {
+    active = !active;
+    notifyListeners();
+  }
+
   @override
   bool get isWeb => true;
   @override
@@ -26,15 +35,34 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     final db = UserDatabase(NativeDatabase.memory());
+    final browser = BrowserFake();
     await tester.pumpWidget(SelahApp(
         initialBible: bible,
         database: db,
         initialData: const UserData(),
-        webController: BrowserFake()));
+        webController: browser));
     await tester.tap(find.text('Bible'));
     await tester.pumpAndSettle();
-    expect(find.byTooltip('Fullscreen'), findsOneWidget);
+    expect(find.byTooltip('Fullscreen reading'), findsOneWidget);
     expect(find.text('Get the app'), findsOneWidget);
+    expect(find.byTooltip('Reading layout'), findsNothing);
+    expect(find.byTooltip('Text and reading preferences'), findsOneWidget);
+    final dock =
+        tester.getRect(find.byKey(const ValueKey('web-reading-controls')));
+    expect(dock.width, lessThan(260));
+    expect(tester.getCenter(find.byTooltip('Previous chapter')).dx,
+        greaterThan(dock.left));
+    expect(tester.getCenter(find.byTooltip('Next chapter')).dx,
+        lessThan(dock.right));
+    await tester.tap(find.byTooltip('Fullscreen reading'));
+    await tester.pumpAndSettle();
+    expect(browser.fullscreen, true);
+    expect(find.byType(NavigationRail), findsNothing);
+    expect(find.byType(AppBar), findsNothing);
+    await tester.tap(find.byTooltip('Exit fullscreen reading'));
+    await tester.pumpAndSettle();
+    expect(browser.fullscreen, false);
+    expect(find.byType(AppBar), findsOneWidget);
     await tester.tap(find.byTooltip('Note · all my notes'));
     await tester.pumpAndSettle();
     expect(find.text('All notes (0)'), findsOneWidget);
@@ -45,6 +73,10 @@ void main() {
     await tester.tap(find.byTooltip('Close notes'));
     await tester.pumpAndSettle();
     expect(find.text('All notes (0)'), findsNothing);
+    tester.view.physicalSize = const Size(320, 740);
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Fullscreen reading'), findsOneWidget);
+    expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
     await db.close();
   });

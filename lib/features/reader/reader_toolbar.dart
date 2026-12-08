@@ -2,12 +2,7 @@ import 'package:flutter/material.dart';
 
 class ReaderToolbar extends StatelessWidget {
   final String chapter, abbreviation, translation;
-  final VoidCallback onSearch,
-      onBooks,
-      onTranslation,
-      onTextSize,
-      onLayout,
-      onAudio;
+  final VoidCallback onSearch, onBooks, onTranslation, onTextSize, onAudio;
   final bool hasAudio, playing, loading;
   final String audioLabel;
   final Widget? webActions;
@@ -21,7 +16,6 @@ class ReaderToolbar extends StatelessWidget {
       required this.onBooks,
       required this.onTranslation,
       required this.onTextSize,
-      required this.onLayout,
       required this.onAudio,
       required this.hasAudio,
       required this.playing,
@@ -51,8 +45,12 @@ class ReaderToolbar extends StatelessWidget {
                                     borderRadius: BorderRadius.circular(30),
                                     onTap: onSearch,
                                     child: Padding(
-                                        padding: const EdgeInsets.symmetric(
-                                            horizontal: 12, vertical: 12),
+                                        padding: EdgeInsets.symmetric(
+                                            horizontal:
+                                                constraints.maxWidth < 340
+                                                    ? 8
+                                                    : 12,
+                                            vertical: 12),
                                         child: Row(children: [
                                           Icon(Icons.search_rounded,
                                               size: 20,
@@ -64,11 +62,12 @@ class ReaderToolbar extends StatelessWidget {
                                                   overflow:
                                                       TextOverflow.ellipsis))
                                         ]))))),
-                        IconButton(
-                            tooltip: 'Choose a book and chapter',
-                            onPressed: onBooks,
-                            icon:
-                                const Icon(Icons.menu_book_outlined, size: 21)),
+                        if (constraints.maxWidth >= 340)
+                          IconButton(
+                              tooltip: 'Choose a book and chapter',
+                              onPressed: onBooks,
+                              icon: const Icon(Icons.menu_book_outlined,
+                                  size: 21)),
                       ])))),
           const SizedBox(width: 6),
           Tooltip(
@@ -99,18 +98,16 @@ class ReaderToolbar extends StatelessWidget {
                             ? Icons.pause_rounded
                             : Icons.headphones_outlined,
                         size: 22)),
-          if (wide)
-            IconButton(
-                tooltip: 'Reading layout',
-                onPressed: onLayout,
-                icon: const Icon(Icons.view_agenda_outlined, size: 21)),
-          TextButton(
-              key: const ValueKey('text-size'),
-              onPressed: onTextSize,
-              style: TextButton.styleFrom(
-                  minimumSize: const Size(40, 40), padding: EdgeInsets.zero),
-              child: const Text('AA',
-                  style: TextStyle(fontWeight: FontWeight.w600))),
+          Tooltip(
+              message: 'Text and reading preferences',
+              child: TextButton(
+                  key: const ValueKey('text-size'),
+                  onPressed: onTextSize,
+                  style: TextButton.styleFrom(
+                      minimumSize: const Size(40, 40),
+                      padding: EdgeInsets.zero),
+                  child: const Text('AA',
+                      style: TextStyle(fontWeight: FontWeight.w600)))),
           if (webActions != null) webActions!,
         ]);
       });
